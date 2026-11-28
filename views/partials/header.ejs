@@ -13,7 +13,7 @@
 <% } %>
 <header class="topbar">
   <div class="topbar-inner">
-    <a class="brand" href="<%= locals.nav && nav.dashboard ? '/dashboard' : (locals.nav && nav.team ? '/' : '/me') %>">R3 <span>Performance Review</span></a>
+    <a class="brand" href="<%= locals.nav && nav.dashboard ? '/dashboard' : (locals.nav && nav.team ? '/' : '/me') %>"><% if (locals.brandLogo) { %><img class="brand-logo" src="<%= brandLogo %>" alt="R3"><% } else { %>R3<% } %> <span>Performance Review</span></a>
     <% if (user) { const nav = locals.nav || {}; %>
       <nav class="nav">
         <% const todoBadge = nav.teamTodo ? `<span class="count" title="Reviews to write or confirm">${nav.teamTodo}</span>` : ''; %>

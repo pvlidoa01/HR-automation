@@ -23,7 +23,14 @@
   color: var(--text);
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); }
+body { margin: 0; background-color: #f2f5f7; }
+/* Engineering-blueprint background: a fine technical grid (bold line every 5 squares) under a soft teal glow. */
+body {
+  background-image:
+    linear-gradient(180deg, #e2eef3 0, rgba(242, 245, 247, 0) 340px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M0 0H120V120' fill='none' stroke='%230d5c78' stroke-opacity='0.10' stroke-width='1.2'/%3E%3Cpath d='M24 0V120M48 0V120M72 0V120M96 0V120M0 24H120M0 48H120M0 72H120M0 96H120' stroke='%230d5c78' stroke-opacity='0.05' stroke-width='1'/%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
 a { color: var(--accent); }
 a:hover { color: var(--accent-hover); }
 h1 { font-size: 1.6rem; margin: 0 0 4px; line-height: 1.25; }
@@ -39,6 +46,8 @@ p { margin: 0 0 10px; }
 .topbar-inner { max-width: 1120px; margin: 0 auto; padding: 0 16px; display: flex; align-items: center; gap: 20px; min-height: 56px; flex-wrap: wrap; }
 .brand { font-weight: 700; color: var(--text); text-decoration: none; letter-spacing: -0.01em; }
 .brand span { color: var(--accent); }
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.brand-logo { height: 26px; width: auto; display: block; }
 .nav { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
 .nav a { text-decoration: none; color: var(--muted); padding: 6px 10px; border-radius: 6px; }
 .nav a:hover { background: var(--surface-2); color: var(--text); }
@@ -96,7 +105,7 @@ td .warn { color: var(--warn); display: block; font-size: 0.85rem; }
 .badge.status-draft { background: var(--warn-soft); color: var(--warn); }
 .badge.status-submitted { background: var(--ok-soft); color: var(--ok); }
 .badge.cycle-setup { background: var(--surface-2); color: var(--muted); }
-.badge.cycle-open { background: var(--info-soft); color: #2d4f9e; }
+.badge.cycle-open { background: #dbe6fb; color: #2d4f9e; border-color: #c3d3f3; }
 .badge.cycle-released { background: var(--ok-soft); color: var(--ok); }
 .badge.grade-VALUES_CONCERN { background: var(--bad-soft); color: var(--bad); border-color: #f3c2bd; }
 .badge.grade-UNDERPERFORMER { background: var(--warn-soft); color: var(--warn); border-color: #efd8a6; }

@@ -3,6 +3,7 @@ import session from 'express-session';
 import connectPg from 'connect-pg-simple';
 import helmet from 'helmet';
 import path from 'node:path';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { pool, one } from './db.js';
 import { config } from './config.js';
@@ -18,6 +19,8 @@ import { gradeLabel } from './shared/scoring.js';
 import { gradeScaleInner } from './shared/grade-scale.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+// The company logo in the top bar, if one has been added to public/img (otherwise the text "R3").
+const LOGO = ['logo.svg', 'logo.png'].find((f) => fs.existsSync(path.join(here, '..', 'public', 'img', f)));
 const root = path.join(here, '..');
 
 export function createApp() {
@@ -64,6 +67,7 @@ export function createApp() {
     res.locals.microsoftEnabled = config.microsoftEnabled;
     res.locals.levelLabel = levelLabel;
     res.locals.gradeLabel = gradeLabel;
+    res.locals.brandLogo = LOGO ? `/static/img/${LOGO}` : null;
     res.locals.gradeScaleInner = gradeScaleInner;
     res.locals.SENIORITIES = SENIORITIES;
     res.locals.path = req.path;
