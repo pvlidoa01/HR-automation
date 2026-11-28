@@ -1,5 +1,5 @@
 import express from 'express';
-import { query, one } from '../db.js';
+import { query, one, many } from '../db.js';
 import { loadReviewWithAccess, parseId, seesEverything } from '../access.js';
 import { getNotifications } from '../notifications.js';
 import { getReviewDetail, getActivity, addComment, markSeen, saveReview, versionOf, STATUS_LABELS } from '../reviews.js';
@@ -27,7 +27,12 @@ async function renderReview(res, id, access, extra = {}) {
     [id],
   );
   const confirmer = extra.confirmerId ? await one('SELECT name FROM users WHERE id = $1', [extra.confirmerId]) : null;
+  // Who employees can contact about their review: the HR admins.
+  const hrContacts = access.isEmployee
+    ? await many("SELECT name, email FROM users WHERE global_role = 'hr_admin' AND email NOT LIKE '%.test' ORDER BY name")
+    : [];
   res.status(extra.status || 200).render('review', {
+    hrContacts,
     openRequest: access.canSeeChangeLog ? openRequest : null,
     confirmerName: confirmer?.name || null,
     title: `${detail.review.employee_name} · ${detail.review.cycle_name}`,
@@ -156,11 +161,8 @@ export function reviewRoutes() {
     if (!id) return notFound(res);
     const { access } = await loadReviewWithAccess(req.user, id);
     if (!access.isEmployee) return notFound(res);
-    const comment = String(req.body?.employee_comment ?? '').trim().slice(0, 5000);
-    await query(
-      'UPDATE reviews SET employee_read_at = COALESCE(employee_read_at, now()), employee_comment = $2 WHERE id = $1',
-      [id, comment],
-    );
+    // Employees only mark their review as read; questions go to HR by email (decided 29 Nov).
+    await query('UPDATE reviews SET employee_read_at = COALESCE(employee_read_at, now()) WHERE id = $1', [id]);
     flash(req, 'success', 'Thanks, your manager and HR can see that you have read your review.');
     res.redirect(`/reviews/${id}`);
   });

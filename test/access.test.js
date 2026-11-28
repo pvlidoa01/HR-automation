@@ -308,11 +308,14 @@ if (!dbUrl) {
     assert.doesNotMatch(own.text, /Change log/);
     assert.equal((await emp1.get(`/reviews/${ids.r3}`)).status, 404, 'not a colleague\'s review');
 
-    const read = await emp1.post(`/reviews/${ids.r1}/read`).type('form').send({ _csrf: emp1.csrf, employee_comment: 'Thanks' });
+    // No comment box for the employee: questions go to HR by email.
+    assert.doesNotMatch(own.text, /name="employee_comment"/);
+    assert.match(own.text, /Questions about your review\?/);
+    const read = await emp1.post(`/reviews/${ids.r1}/read`).type('form').send({ _csrf: emp1.csrf, employee_comment: 'Ignored' });
     assert.equal(read.status, 302);
     const row = (await pool.query('SELECT employee_read_at, employee_comment FROM reviews WHERE id = $1', [ids.r1])).rows[0];
     assert.ok(row.employee_read_at);
-    assert.equal(row.employee_comment, 'Thanks');
+    assert.ok(!row.employee_comment, 'a comment sent anyway is not stored');
 
     const mA = await as('mA');
     const locked = await postReview(mA, ids.r1, { action: 'save', ...allRatings(1) });

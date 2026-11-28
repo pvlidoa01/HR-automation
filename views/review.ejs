@@ -202,15 +202,20 @@
     <% } %>
 
     <% if (access.isEmployee) { %>
-      <h2>Your response</h2>
+      <h2>Questions about your review?</h2>
       <div class="card">
+        <p>If anything is unclear or you'd like to discuss it, write to
+          <% if (hrContacts.length) { %><% hrContacts.forEach((h, i) => { %><%= i ? ' or ' : '' %><strong><%= h.name %></strong> (<a href="mailto:<%= h.email %>?subject=<%= encodeURIComponent(`My performance review (${r.cycle_name})`) %>"><%= h.email %></a>)<% }) %> in HR.
+          <%= hrContacts.length === 1 ? 'She' : 'They' %> can clarify and go through it with you.<% } else { %>HR, who can clarify and go through it with you.<% } %></p>
         <form method="post" action="/reviews/<%= r.id %>/read">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <label for="employee_comment" class="small">Comment for your manager and HR (optional)</label>
-          <textarea id="employee_comment" name="employee_comment"><%= r.employee_comment %></textarea>
           <div class="btn-row" style="margin-top:8px">
-            <button class="btn primary" type="submit"><%= r.employee_read_at ? 'Update comment' : 'Mark as read' %></button>
-            <% if (r.employee_read_at) { %><span class="small muted">Marked as read <%= fmtDateTime(r.employee_read_at) %></span><% } %>
+            <% if (r.employee_read_at) { %>
+              <span class="small muted">Marked as read <%= fmtDateTime(r.employee_read_at) %></span>
+            <% } else { %>
+              <button class="btn primary" type="submit">Mark as read</button>
+              <span class="small muted">Lets your manager and HR know you have read it.</span>
+            <% } %>
           </div>
         </form>
       </div>
