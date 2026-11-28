@@ -68,13 +68,14 @@ export async function getNotifications(user, { isHr }) {
        SELECT 'comment', k.id, k.review_id, k.user_id, k.created_at, NULL, NULL, k.body FROM review_comments k
      )
      SELECT ev.*, a.name AS actor, e.name AS employee, c.name AS cycle_name, rs.seen_at AS review_seen_at,
-            q.id AS open_request_id
+            nr.read_up_to, q.id AS open_request_id
        FROM ev
        JOIN reviews r ON r.id = ev.review_id
        JOIN cycles c ON c.id = r.cycle_id AND c.status = 'open'
        JOIN users e ON e.id = r.employee_id
        JOIN users a ON a.id = ev.user_id
        LEFT JOIN review_seen rs ON rs.review_id = ev.review_id AND rs.user_id = $1
+       LEFT JOIN notification_reads nr ON nr.review_id = ev.review_id AND nr.user_id = $1
        LEFT JOIN change_requests q ON q.review_id = ev.review_id AND q.status = 'open'
       WHERE ev.at > now() - interval '30 days' AND ev.user_id <> $1 AND r.employee_id <> $1
       ORDER BY ev.at DESC, ev.id DESC
@@ -94,10 +95,25 @@ export async function getNotifications(user, { isHr }) {
     events.push({ ...r, isEdit, fields: isEdit ? [r.field] : [] });
   }
   const items = events.map((ev) => {
-    const isNew = (!seenAt || new Date(ev.at) > seenAt) && (!ev.review_seen_at || new Date(ev.at) > new Date(ev.review_seen_at));
-    return { ...describe(ev, isHr), isNew, when: timeAgo(ev.at) };
+    const at = new Date(ev.at);
+    const isNew = (!seenAt || at > seenAt)
+      && (!ev.review_seen_at || at > new Date(ev.review_seen_at))
+      && (!ev.read_up_to || at > new Date(ev.read_up_to));
+    const item = describe(ev, isHr);
+    // Links go through /notifications/open, which marks the item read and then goes to its place.
+    const go = `/notifications/open?r=${ev.review_id}&at=${encodeURIComponent(at.toISOString())}&to=${encodeURIComponent(item.href)}`;
+    return { ...item, go, isNew, when: timeAgo(ev.at) };
   });
   return { items: items.slice(0, LIMIT), newCount: items.filter((i) => i.isNew).length, more: items.length > LIMIT };
+}
+
+/** Marks a review's bell items up to `at` as read for this person. */
+export async function markRead(userId, reviewId, at) {
+  await query(
+    `INSERT INTO notification_reads (user_id, review_id, read_up_to) VALUES ($1, $2, $3)
+     ON CONFLICT (user_id, review_id) DO UPDATE SET read_up_to = GREATEST(notification_reads.read_up_to, EXCLUDED.read_up_to)`,
+    [userId, reviewId, at],
+  );
 }
 
 export async function markAllRead(userId) {

@@ -15,7 +15,7 @@
       <ul class="bell-list">
         <% bell.items.forEach(i => { %>
           <li class="<%= i.isNew ? 'is-new' : '' %>">
-            <a href="<%= i.href %>">
+            <a href="<%= i.go %>">
               <span class="dot"></span>
               <span class="txt">
                 <strong><%= i.actor %></strong> <%= i.before %> <strong><%= i.employee %></strong><%= i.after %><% if (i.note) { %> · <%= i.note %><% } %>

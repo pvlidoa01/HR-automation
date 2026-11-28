@@ -758,16 +758,28 @@ if (!dbUrl) {
 
     let page = (await hr.get('/hr')).text;
     assert.match(page, /class="bell-count">3</);
-    assert.match(page, new RegExp(`href="/reviews/${rid}"[\\s\\S]*?submitted <strong>empN</strong>&#39;s review · waiting for confirmation`));
-    assert.match(page, new RegExp(`href="/reviews/${rid}#comment-${commentId}"[\\s\\S]*?BELL-MESSAGE`));
-    assert.match(page, new RegExp(`href="/hr/requests#request-${qid}"[\\s\\S]*?BELL-REASON[\\s\\S]*?Needs your decision`));
+    assert.match(page, new RegExp(`to=%2Freviews%2F${rid}"[\\s\\S]*?submitted <strong>empN</strong>&#39;s review · waiting for confirmation`));
+    assert.match(page, new RegExp(`to=%2Freviews%2F${rid}%23comment-${commentId}"[\\s\\S]*?BELL-MESSAGE`));
+    assert.match(page, new RegExp(`to=%2Fhr%2Frequests%23request-${qid}"[\\s\\S]*?BELL-REASON[\\s\\S]*?Needs your decision`));
     // The dashboard itself shows no "new" markers: they live in the bell.
     assert.doesNotMatch((await hr.get(`/cycles/${cid}`)).text, /badge new-activity/);
     assert.doesNotMatch((await hr.get(`/cycles/${cid}?view=tree`)).text, /badge new-activity/);
     assert.match((await hr.get('/hr/requests')).text, new RegExp(`id="request-${qid}"`), 'the link lands on the request');
     assert.match((await hr.get(`/reviews/${rid}`)).text, new RegExp(`id="comment-${commentId}"`), 'the link lands on the message');
 
-    // Opening the review marks its items as read; managers have no bell.
+    // Opening an item from the bell marks it read at once: the counter drops on the very next page.
+    const go = page.match(new RegExp(`href="(/notifications/open\\?r=${rid}[^"]*request-${qid}[^"]*)"`))[1].replace(/&amp;/g, '&');
+    const opened = await hr.get(go);
+    assert.equal(opened.status, 302);
+    assert.equal(opened.headers.location, `/hr/requests#request-${qid}`);
+    page = (await hr.get('/hr')).text;
+    assert.doesNotMatch(page, /class="bell-count"/, 'the request is the newest item, so everything on that review is read');
+    // A link elsewhere is refused.
+    assert.equal((await hr.get('/notifications/open?to=//evil.example')).headers.location, '/dashboard');
+    // Opening the review also marks it read, and that page's own header is already up to date.
+    await mN.post(`/reviews/${rid}/comments`).set('X-Requested-With', 'fetch').type('form').send({ _csrf: mN.csrf, body: 'ONE MORE' });
+    assert.match((await hr.get('/hr')).text, /class="bell-count">1</);
+    assert.doesNotMatch((await hr.get(`/reviews/${rid}`)).text, /class="bell-count"/);
     page = (await hr.get('/hr')).text;
     assert.doesNotMatch(page, /class="bell-count"/);
     assert.match(page, /BELL-MESSAGE/, 'items stay in the list after they are read');

@@ -12,7 +12,7 @@ import { hrRoutes } from './routes/hr.js';
 import { reviewRoutes } from './routes/reviews.js';
 import { teamTodo } from './reviews.js';
 import { seesEverything } from './access.js';
-import { getNotifications, markAllRead } from './notifications.js';
+import { getNotifications, markAllRead, markRead } from './notifications.js';
 import { levelLabel, SENIORITIES } from './shared/framework.js';
 import { gradeLabel } from './shared/scoring.js';
 
@@ -108,6 +108,17 @@ export function createApp() {
     } catch (err) {
       next(err);
     }
+  });
+  // Opening an item from the bell: mark it read, then go where it points (only paths in this app).
+  app.get('/notifications/open', async (req, res) => {
+    const to = String(req.query.to || '');
+    const target = to.startsWith('/') && !to.startsWith('//') ? to : '/dashboard';
+    const reviewId = Number(req.query.r);
+    const at = new Date(String(req.query.at || ''));
+    if (Number.isInteger(reviewId) && reviewId > 0 && !Number.isNaN(at.getTime())) {
+      await markRead(req.user.id, reviewId, at).catch(() => {}); // a removed review is fine to ignore
+    }
+    res.redirect(target);
   });
   app.post('/notifications/read', async (req, res) => {
     await markAllRead(req.user.id);

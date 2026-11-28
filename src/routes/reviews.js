@@ -1,6 +1,7 @@
 import express from 'express';
 import { query, one } from '../db.js';
 import { loadReviewWithAccess, parseId, seesEverything } from '../access.js';
+import { getNotifications } from '../notifications.js';
 import { getReviewDetail, getActivity, addComment, markSeen, saveReview, versionOf, STATUS_LABELS } from '../reviews.js';
 import { flash } from '../app.js';
 import { requestChange } from '../cycles.js';
@@ -16,6 +17,8 @@ async function renderReview(res, id, access, extra = {}) {
   if (access.canSeeChangeLog && userId) {
     newSince = (await one('SELECT seen_at FROM review_seen WHERE user_id = $1 AND review_id = $2', [userId, id]))?.seen_at || null;
     await markSeen(userId, id);
+    // The bell in the header was worked out before this; refresh it so its counter is right on this page.
+    if (res.locals.bell) res.locals.bell = await getNotifications(res.locals.user, { isHr: !!res.locals.nav?.hr });
   }
   const detail = extra.detail || (await getReviewDetail(id));
   const openRequest = await one(
