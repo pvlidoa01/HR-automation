@@ -761,6 +761,9 @@ if (!dbUrl) {
     assert.match(page, new RegExp(`href="/reviews/${rid}"[\\s\\S]*?submitted <strong>empN</strong>&#39;s review · waiting for confirmation`));
     assert.match(page, new RegExp(`href="/reviews/${rid}#comment-${commentId}"[\\s\\S]*?BELL-MESSAGE`));
     assert.match(page, new RegExp(`href="/hr/requests#request-${qid}"[\\s\\S]*?BELL-REASON[\\s\\S]*?Needs your decision`));
+    // The dashboard itself shows no "new" markers: they live in the bell.
+    assert.doesNotMatch((await hr.get(`/cycles/${cid}`)).text, /badge new-activity/);
+    assert.doesNotMatch((await hr.get(`/cycles/${cid}?view=tree`)).text, /badge new-activity/);
     assert.match((await hr.get('/hr/requests')).text, new RegExp(`id="request-${qid}"`), 'the link lands on the request');
     assert.match((await hr.get(`/reviews/${rid}`)).text, new RegExp(`id="comment-${commentId}"`), 'the link lands on the message');
 

@@ -101,14 +101,13 @@
       <tbody>
         <% rows.forEach(r => { const a = r.access || {}; %>
           <tr data-row data-q="<%= `${r.employee_name} ${r.position || ''}`.toLowerCase() %>" data-manager="<%= r.reviewer_name %>" data-dept="<%= r.department %>"
-              data-status="<%= r.status %>" data-request="<%= r.open_request_id ? 1 : 0 %>" data-new="<%= r.newActivity ? 1 : 0 %>">
+              data-status="<%= r.status %>" data-request="<%= r.open_request_id ? 1 : 0 %>">
             <td><strong><%= r.employee_name %></strong><br><span class="muted small"><%= r.position %> · <%= r.seniority %> · <%= r.department %></span></td>
             <td><%= r.reviewer_name %></td>
             <td><%= r.confirmerName || '—' %></td>
             <td>
               <span class="badge status-<%= r.status %>"><%= STATUS_LABELS[r.status] %></span>
               <% if (r.open_request_id) { %><br><span class="badge status-draft">Reopen requested</span><% } %>
-              <% if (r.newActivity && !r.isOwnHidden) { %><br><a class="badge new-activity" href="/reviews/<%= r.id %>#activity"><%= r.newActivity %> new</a><% } %>
               <% if (cycle.status === 'released') { %><br><span class="muted small"><%= r.employee_read_at ? 'Read ' + fmtDate(r.employee_read_at) : 'Not read yet' %></span><% } %>
             </td>
             <td><% if (r.isOwnHidden) { %><span class="muted small">Your own review</span><% } else { %><%- include('partials/grade', { code: r.grades.overall }) %><% } %></td>
