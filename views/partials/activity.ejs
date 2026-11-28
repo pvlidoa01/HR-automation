@@ -28,7 +28,7 @@
   <% } else { %>
     <ul class="activity-list" data-activity-list>
       <% activity.forEach(a => { const isNew = a.user_id !== user.id && (!newSince || new Date(a.at) > new Date(newSince)); %>
-        <li class="<%= a.kind %><%= isNew ? ' is-new' : '' %>" data-kind="<%= a.kind %>">
+        <li class="<%= a.kind %><%= isNew ? ' is-new' : '' %>" data-kind="<%= a.kind %>" id="<%= a.kind %>-<%= a.id %>">
           <div class="activity-head">
             <strong><%= a.user_name || 'System' %></strong>
             <span class="muted small"><%= fmtDateTime(a.at) %></span>

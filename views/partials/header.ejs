@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %> · R3 Performance Review</title>
   <link rel="stylesheet" href="/static/css/app.css">
+  <script type="module" src="/static/js/bell.js"></script>
 </head>
 <body>
 <% if (testMode) { %>
@@ -23,6 +24,7 @@
         <a href="/me" class="<%= path === '/me' ? 'active' : '' %>">My reviews</a>
       </nav>
       <div class="who">
+        <% if (locals.bell) { %><%- include('bell', { bell, csrfToken, path }) %><% } %>
         <span><%= user.name %></span>
         <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn small" type="submit">Sign out</button></form>
       </div>

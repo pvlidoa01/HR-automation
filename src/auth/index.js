@@ -9,7 +9,7 @@ export function loadUser() {
     try {
       req.user = null;
       if (req.session.userId) {
-        req.user = await one('SELECT id, email, name, global_role FROM users WHERE id = $1', [req.session.userId]);
+        req.user = await one('SELECT id, email, name, global_role, notif_seen_at FROM users WHERE id = $1', [req.session.userId]);
         if (!req.user) delete req.session.userId;
       }
       res.locals.user = req.user;

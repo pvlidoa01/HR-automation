@@ -1,0 +1,41 @@
+<%# The bell: updates on reviews, each linking to where to look or act. Locals: bell, csrfToken, path %>
+<details class="bell" data-bell>
+  <summary title="Updates" aria-label="Updates<%= bell.newCount ? `, ${bell.newCount} new` : '' %>">
+    <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z" fill="currentColor"/></svg>
+    <% if (bell.newCount) { %><span class="bell-count"><%= bell.newCount > 99 ? '99+' : bell.newCount %></span><% } %>
+  </summary>
+  <div class="bell-menu">
+    <div class="bell-head">
+      <strong>Updates</strong>
+      <% if (bell.newCount) { %><span class="bell-pill"><%= bell.newCount %> new</span><% } %>
+    </div>
+    <% if (!bell.items.length) { %>
+      <p class="small muted bell-empty">Nothing yet. Submissions, messages, changes and reopen requests on reviews show up here.</p>
+    <% } else { %>
+      <ul class="bell-list">
+        <% bell.items.forEach(i => { %>
+          <li class="<%= i.isNew ? 'is-new' : '' %>">
+            <a href="<%= i.href %>">
+              <span class="dot"></span>
+              <span class="txt">
+                <strong><%= i.actor %></strong> <%= i.before %> <strong><%= i.employee %></strong><%= i.after %><% if (i.note) { %> · <%= i.note %><% } %>
+                <% if (i.quote) { %><span class="q">“<%= i.quote %>”</span><% } %>
+                <span class="meta"><%= i.when %><% if (i.action) { %> · <span class="act"><%= i.action %></span><% } %></span>
+              </span>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    <% } %>
+    <div class="bell-foot">
+      <span class="small muted">Last 30 days, open cycles</span>
+      <% if (bell.newCount) { %>
+        <form method="post" action="/notifications/read">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="back" value="<%= path %>">
+          <button class="linklike small" type="submit">Mark all as read</button>
+        </form>
+      <% } %>
+    </div>
+  </div>
+</details>

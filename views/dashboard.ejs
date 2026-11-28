@@ -50,9 +50,6 @@
     <% if (isHrUser && requestsCount) { %>
       <button type="button" class="status-card status-request" data-set-status="request" <%= view !== 'reviews' ? 'data-go-reviews' : '' %>><span class="n"><%= requestsCount %></span><span class="l">Reopen requested</span></button>
     <% } %>
-    <% if (newCount) { %>
-      <button type="button" class="status-card status-new" data-set-status="new" <%= view !== 'reviews' ? 'data-go-reviews' : '' %>><span class="n"><%= newCount %></span><span class="l">New for you</span></button>
-    <% } %>
   </div>
   <% if (isHrUser && isOpen) { %>
     <div class="release-bar">
@@ -91,7 +88,6 @@
         <option value="">All</option>
         <% cards.forEach(c => { %><option value="<%= c.key %>"><%= c.label %></option><% }) %>
         <% if (isHrUser) { %><option value="request">Reopen requested</option><% } %>
-        <option value="new">New for you</option>
       </select></div>
     <div class="filters-end"><span class="muted small" id="f-count"></span> <button type="button" class="btn small" id="f-clear">Clear</button></div>
   </form>

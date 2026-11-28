@@ -12,6 +12,7 @@ import { hrRoutes } from './routes/hr.js';
 import { reviewRoutes } from './routes/reviews.js';
 import { teamTodo } from './reviews.js';
 import { seesEverything } from './access.js';
+import { getNotifications, markAllRead } from './notifications.js';
 import { levelLabel, SENIORITIES } from './shared/framework.js';
 import { gradeLabel } from './shared/scoring.js';
 
@@ -101,10 +102,17 @@ export function createApp() {
         hr: isHrAdmin,
         dashboard: seesEverything(req.user),
       };
+      // The bell (HR and the CEO).
+      if (res.locals.nav.dashboard) res.locals.bell = await getNotifications(req.user, { isHr: isHrAdmin });
       next();
     } catch (err) {
       next(err);
     }
+  });
+  app.post('/notifications/read', async (req, res) => {
+    await markAllRead(req.user.id);
+    const back = String(req.body?.back || '');
+    res.redirect(back.startsWith('/') && !back.startsWith('//') ? back : '/dashboard');
   });
   app.use(homeRoutes());
   app.use('/hr', hrRoutes());

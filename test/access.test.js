@@ -741,4 +741,36 @@ if (!dbUrl) {
     assert.match(after, /Written by mQ · submitted/);
     assert.match(after, /Review and confirm/);
   });
+  test('the bell: HR sees submissions, messages and reopen requests, each linking to where to act', async () => {
+    const cid = await makeCycle('C14 bell', [['empN', 'N', 'mN'], ['mN', 'N', 'hN']]);
+    await initiateCycle(cid);
+    const rid = await reviewId(cid, 'empN');
+    const mN = await as('mN');
+    const hr = await as('hr');
+    await hr.post('/notifications/read').type('form').send({ _csrf: hr.csrf, back: '/hr' });
+    assert.doesNotMatch((await hr.get('/hr')).text, /class="bell-count"/, 'nothing new after mark all as read');
+
+    assert.equal((await postReview(mN, rid, { action: 'submit', ...allRatings(3) })).status, 302);
+    const msg = await mN.post(`/reviews/${rid}/comments`).set('X-Requested-With', 'fetch').type('form').send({ _csrf: mN.csrf, body: 'BELL-MESSAGE' });
+    const commentId = msg.body.comment.id;
+    await mN.post(`/reviews/${rid}/request-change`).type('form').send({ _csrf: mN.csrf, reason: 'BELL-REASON' });
+    const qid = (await pool.query("SELECT id FROM change_requests WHERE review_id = $1 AND status = 'open'", [rid])).rows[0].id;
+
+    let page = (await hr.get('/hr')).text;
+    assert.match(page, /class="bell-count">3</);
+    assert.match(page, new RegExp(`href="/reviews/${rid}"[\\s\\S]*?submitted <strong>empN</strong>&#39;s review · waiting for confirmation`));
+    assert.match(page, new RegExp(`href="/reviews/${rid}#comment-${commentId}"[\\s\\S]*?BELL-MESSAGE`));
+    assert.match(page, new RegExp(`href="/hr/requests#request-${qid}"[\\s\\S]*?BELL-REASON[\\s\\S]*?Needs your decision`));
+    assert.match((await hr.get('/hr/requests')).text, new RegExp(`id="request-${qid}"`), 'the link lands on the request');
+    assert.match((await hr.get(`/reviews/${rid}`)).text, new RegExp(`id="comment-${commentId}"`), 'the link lands on the message');
+
+    // Opening the review marks its items as read; managers have no bell.
+    page = (await hr.get('/hr')).text;
+    assert.doesNotMatch(page, /class="bell-count"/);
+    assert.match(page, /BELL-MESSAGE/, 'items stay in the list after they are read');
+    assert.doesNotMatch((await mN.get('/')).text, /data-bell/);
+    // The CEO sees the request, but it leads to the review (only HR decides).
+    const ceo = (await (await as('ceo')).get('/dashboard')).text;
+    assert.doesNotMatch(ceo, /Needs your decision/);
+  });
 }
