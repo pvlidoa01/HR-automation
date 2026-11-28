@@ -34,9 +34,6 @@
 </div>
 
 <div id="live-summary" data-live>
-  <% if (isHrUser && requestsCount) { %>
-    <div class="notice info"><strong><%= requestsCount %></strong> request<%= requestsCount === 1 ? '' : 's' %> to reopen a review in this cycle. <a href="/hr/requests">Decide in HR admin → Requests</a></div>
-  <% } %>
   <div class="dash-progress">
     <div class="progress"><span style="width:<%= pct %>%"></span></div>
     <span class="small"><strong><%= counts.closed %> of <%= total %></strong> completed (<%= pct %>%)<% if (cycle.status === 'released') { %> · read by <%= readCount %> of <%= total %> employees<% } %></span>
@@ -47,9 +44,6 @@
         <span class="n"><%= c.n %></span><span class="l"><%= c.label %></span>
       </button>
     <% }) %>
-    <% if (isHrUser && requestsCount) { %>
-      <button type="button" class="status-card status-request" data-set-status="request" <%= view !== 'reviews' ? 'data-go-reviews' : '' %>><span class="n"><%= requestsCount %></span><span class="l">Reopen requested</span></button>
-    <% } %>
   </div>
   <% if (isHrUser && isOpen) { %>
     <div class="release-bar">

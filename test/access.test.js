@@ -761,8 +761,10 @@ if (!dbUrl) {
     assert.match(page, new RegExp(`to=%2Freviews%2F${rid}"[\\s\\S]*?submitted <strong>empN</strong>&#39;s review · waiting for confirmation`));
     assert.match(page, new RegExp(`to=%2Freviews%2F${rid}%23comment-${commentId}"[\\s\\S]*?BELL-MESSAGE`));
     assert.match(page, new RegExp(`to=%2Fhr%2Frequests%23request-${qid}"[\\s\\S]*?BELL-REASON[\\s\\S]*?Needs your decision`));
-    // The dashboard itself shows no "new" markers: they live in the bell.
-    assert.doesNotMatch((await hr.get(`/cycles/${cid}`)).text, /badge new-activity/);
+    // The dashboard itself shows no notifications (new markers, reopen-request notice or card): they live in the bell.
+    const dash = (await hr.get(`/cycles/${cid}`)).text;
+    assert.doesNotMatch(dash, /badge new-activity/);
+    assert.doesNotMatch(dash, /to reopen a review in this cycle|status-card status-request/);
     assert.doesNotMatch((await hr.get(`/cycles/${cid}?view=tree`)).text, /badge new-activity/);
     assert.match((await hr.get('/hr/requests')).text, new RegExp(`id="request-${qid}"`), 'the link lands on the request');
     assert.match((await hr.get(`/reviews/${rid}`)).text, new RegExp(`id="comment-${commentId}"`), 'the link lands on the message');
