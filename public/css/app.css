@@ -361,3 +361,10 @@ button.linklike { background: none; border: 0; padding: 0; color: var(--accent);
 .dash-kpi, .dash-stages { transition: transform 0.18s ease, box-shadow 0.18s ease; position: relative; }
 .dash-kpi:hover, .dash-stages:hover { transform: translateY(-3px) scale(1.01); box-shadow: 0 10px 24px rgba(13, 92, 120, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06); z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .dash-kpi, .dash-stages { transition: none; } .dash-kpi:hover, .dash-stages:hover { transform: none; } }
+/* Hover: view tabs and review rows come forward a little, like the summary boxes */
+.dash-bar .tabs a { transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease; }
+.dash-bar .tabs a:hover { transform: translateY(-2px); background: var(--surface); border-color: var(--border); box-shadow: 0 6px 14px rgba(13, 92, 120, 0.14); color: var(--text); }
+.dash-table tbody tr[data-row] { transition: transform 0.18s ease, box-shadow 0.18s ease; position: relative; }
+.dash-table tbody tr[data-row]:hover { transform: scale(1.008); box-shadow: 0 8px 20px rgba(13, 92, 120, 0.16); z-index: 2; }
+.dash-table tbody tr[data-row]:hover td { background: #fff; }
+@media (prefers-reduced-motion: reduce) { .dash-bar .tabs a, .dash-table tbody tr[data-row] { transition: none; } .dash-bar .tabs a:hover, .dash-table tbody tr[data-row]:hover { transform: none; } }
