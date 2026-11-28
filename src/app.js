@@ -69,6 +69,14 @@ export function createApp() {
     res.locals.path = req.path;
     res.locals.fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: config.timeZone }) : '');
     res.locals.fmtDateTime = (d) => (d ? new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: config.timeZone }) : '');
+    // Whole days from today (in the app's time zone) to a DATE column value; negative when past.
+    res.locals.daysUntil = (d) => {
+      if (!d) return null;
+      const x = new Date(d);
+      const due = Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()); // DATE values arrive as local midnight
+      const [y, m, day] = new Date().toLocaleDateString('en-CA', { timeZone: config.timeZone }).split('-').map(Number);
+      return Math.round((due - Date.UTC(y, m - 1, day)) / 864e5);
+    };
     res.locals.fmtShort = (d) => (d ? new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: config.timeZone }) : '');
     res.locals.flash = null;
     res.locals.user = null;

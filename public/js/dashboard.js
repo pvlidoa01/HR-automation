@@ -75,6 +75,8 @@ document.addEventListener('click', (e) => {
   state.status = value;
   syncInputs();
   apply();
+  // Bring the filtered table into view.
+  if (value) document.getElementById('filters')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 // ---- Live refresh: reload the counts and the table/tree in place, keeping filters and open branches.
