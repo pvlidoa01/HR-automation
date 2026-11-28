@@ -3,6 +3,7 @@
 import { suggestLevel } from '/shared/checklist.js';
 import { computeGrades, gradeLabel } from '/shared/scoring.js';
 import { levelLabel, LEVEL_KEYS } from '/shared/framework.js';
+import { gradeScaleInner } from '/shared/grade-scale.js';
 
 const form = document.getElementById('review-form');
 const data = JSON.parse(document.getElementById('review-data').textContent);
@@ -10,8 +11,9 @@ let dirty = false;
 
 function badge(code) {
   const span = document.createElement('span');
-  span.className = `badge grade-${code || 'none'}`;
-  span.textContent = gradeLabel(code);
+  span.className = `gscale g-${code || 'none'}`;
+  span.title = gradeLabel(code);
+  span.innerHTML = gradeScaleInner(code, gradeLabel(code)); // fixed labels and icons only
   return span;
 }
 

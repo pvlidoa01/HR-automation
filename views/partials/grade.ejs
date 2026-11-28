@@ -1,1 +1,1 @@
-<span class="badge grade-<%= code || 'none' %>"><%= gradeLabel(code) %></span>
+<span class="gscale g-<%= code || 'none' %>" title="<%= gradeLabel(code) %>"><%- gradeScaleInner(code, gradeLabel(code)) %></span>

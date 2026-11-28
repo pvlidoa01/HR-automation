@@ -304,3 +304,16 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 button.linklike { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
 /* Where a bell link lands */
 .activity-list li:target, .card:target { outline: 2px solid #d97706; outline-offset: 3px; border-radius: 8px; }
+/* Grade drawn as a position on the scale Values Concern → A-Player */
+.gscale { display: inline-flex; flex-direction: column; gap: 5px; vertical-align: middle; }
+.gscale-bars { display: inline-flex; gap: 3px; }
+.gscale-bars .s { width: 20px; height: 7px; border-radius: 3px; background: #e4e7ec; }
+.gscale-label { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
+.gscale.g-VALUES_CONCERN { --g: #b3261e; }
+.gscale.g-UNDERPERFORMER { --g: #b25b00; }
+.gscale.g-ABOVE_BAR { --g: #2457a6; }
+.gscale.g-A_PLAYER { --g: #1f7a43; }
+.gscale.g-none { --g: #7a8290; }
+.gscale .s.on { background: var(--g); }
+.gscale .gscale-label { color: var(--g); }
+.gscale.g-none .gscale-label { font-weight: 600; }

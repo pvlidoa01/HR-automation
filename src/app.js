@@ -15,6 +15,7 @@ import { seesEverything } from './access.js';
 import { getNotifications, markAllRead, markRead } from './notifications.js';
 import { levelLabel, SENIORITIES } from './shared/framework.js';
 import { gradeLabel } from './shared/scoring.js';
+import { gradeScaleInner } from './shared/grade-scale.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -63,6 +64,7 @@ export function createApp() {
     res.locals.microsoftEnabled = config.microsoftEnabled;
     res.locals.levelLabel = levelLabel;
     res.locals.gradeLabel = gradeLabel;
+    res.locals.gradeScaleInner = gradeScaleInner;
     res.locals.SENIORITIES = SENIORITIES;
     res.locals.path = req.path;
     res.locals.fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: config.timeZone }) : '');
