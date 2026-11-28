@@ -357,3 +357,7 @@ button.linklike { background: none; border: 0; padding: 0; color: var(--accent);
 .dash-stage .when-on, .dash-stage.active .when-off { display: none; }
 .dash-stage.active .when-on { display: inline; font-weight: 700; }
 @media (max-width: 600px) { .dash-stage { grid-template-columns: 1fr 30px 70px; } .dash-stage-track { display: none; } }
+/* Dashboard charts come forward a little under the mouse */
+.dash-kpi, .dash-stages { transition: transform 0.18s ease, box-shadow 0.18s ease; position: relative; }
+.dash-kpi:hover, .dash-stages:hover { transform: translateY(-3px) scale(1.01); box-shadow: 0 10px 24px rgba(13, 92, 120, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06); z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .dash-kpi, .dash-stages { transition: none; } .dash-kpi:hover, .dash-stages:hover { transform: none; } }
