@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import { config, checkConfig } from './config.js';
+import { kickEmails } from './notify.js';
 
 const problems = checkConfig();
 if (problems.length) {
@@ -22,4 +23,7 @@ createApp().listen(config.port, '0.0.0.0', (err) => {
     process.exit(1);
   }
   console.log(`R3 Performance Review running on port ${config.port}`);
+  // Send emails left in the queue (e.g. by a restart), then check for due retries every minute.
+  kickEmails();
+  setInterval(kickEmails, 60000).unref();
 });

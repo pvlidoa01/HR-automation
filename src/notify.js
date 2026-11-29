@@ -52,14 +52,93 @@ export async function queueEmail(kind, to, subject, body) {
      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
     [kind, to.email, to.name || null, subject, text, status, error],
   );
-  if (status === 'pending') {
-    setImmediate(() => {
-      sendViaGraph(to.email, subject, text)
-        .then(() => query("UPDATE email_outbox SET status = 'sent', sent_at = now() WHERE id = $1", [row.id]))
-        .catch((err) => query("UPDATE email_outbox SET status = 'failed', error = $2 WHERE id = $1", [row.id, String(err.message).slice(0, 500)]))
-        .catch((err) => console.error('Email log update failed:', err));
-    });
+  if (status === 'pending') kickEmails();
+  return row.id;
+}
+
+// ---- Sending: one email at a time, from the queue in email_outbox ----
+// Exchange Online lets one mailbox send at most 30 emails a minute, and Microsoft Graph refuses
+// more than 4 requests at the same time for one mailbox. Sending one by one with a pause keeps
+// well under both (at most 24 a minute). Emails Microsoft refuses for now (busy, "too many
+// requests", a network error) are tried again later, up to 5 times; then they are marked failed
+// and HR can send them again from HR admin → Emails.
+export const SEND_GAP_MS = 2500;
+const MAX_ATTEMPTS = 5;
+const STALE_CLAIM = "interval '5 minutes'"; // a copy of the app that stopped mid-send
+
+let draining = null;
+let lastKick = 0;
+
+/** Starts sending queued emails, unless this copy of the app is already doing it. */
+export function kickEmails() {
+  lastKick = Date.now();
+  if (draining || !emailSendingEnabled()) return draining;
+  draining = sendQueuedEmails()
+    .catch((err) => console.error('Email queue stopped:', err))
+    .finally(() => { draining = null; });
+  return draining;
+}
+
+/** Called on page loads: restarts the queue at most every 30 seconds (for retries that are due). */
+export function kickEmailsNow() {
+  if (Date.now() - lastKick > 30000) kickEmails();
+}
+
+async function claimNext() {
+  return one(
+    `UPDATE email_outbox SET claimed_at = now()
+      WHERE id = (
+        SELECT id FROM email_outbox
+         WHERE status = 'pending'
+           AND (next_try_at IS NULL OR next_try_at <= now())
+           AND (claimed_at IS NULL OR claimed_at < now() - ${STALE_CLAIM})
+         ORDER BY id
+         LIMIT 1
+         FOR UPDATE SKIP LOCKED)
+      RETURNING id, to_email, subject, body, attempts`,
+  );
+}
+
+/** Sends every email that is due, one after another. Exported for the tests. */
+export async function sendQueuedEmails({ gapMs = Number(process.env.EMAIL_SEND_GAP_MS ?? SEND_GAP_MS) } = {}) {
+  let sent = 0;
+  for (let e = await claimNext(); e; e = await claimNext()) {
+    try {
+      await sendViaGraph(e.to_email, e.subject, e.body);
+      await query("UPDATE email_outbox SET status = 'sent', sent_at = now(), error = NULL, claimed_at = NULL WHERE id = $1", [e.id]);
+      sent += 1;
+    } catch (err) {
+      const attempts = e.attempts + 1;
+      const message = String(err.message).slice(0, 500);
+      if (err.retryable !== false && attempts < MAX_ATTEMPTS) {
+        // Wait as long as Microsoft asks, otherwise 30 s, 1 min, 2 min, 4 min.
+        const waitSec = err.retryAfter || 30 * 2 ** (attempts - 1);
+        await query(
+          `UPDATE email_outbox SET attempts = $2, error = $3, claimed_at = NULL,
+                  next_try_at = now() + make_interval(secs => $4) WHERE id = $1`,
+          [e.id, attempts, `Will try again (attempt ${attempts} of ${MAX_ATTEMPTS} failed): ${message}`, waitSec],
+        );
+      } else {
+        await query(
+          "UPDATE email_outbox SET status = 'failed', attempts = $2, error = $3, claimed_at = NULL WHERE id = $1",
+          [e.id, attempts, message],
+        );
+      }
+    }
+    if (gapMs) await new Promise((r) => setTimeout(r, gapMs));
   }
+  return sent;
+}
+
+/** HR → Emails → "Send failed emails again". Returns how many were queued. */
+export async function resendFailed() {
+  if (!emailSendingEnabled()) return 0;
+  const res = await query(
+    `UPDATE email_outbox SET status = 'pending', attempts = 0, error = NULL, next_try_at = NULL, claimed_at = NULL
+      WHERE status = 'failed'`,
+  );
+  if (res.rowCount) kickEmails();
+  return res.rowCount;
 }
 
 let tokenCache = null;
@@ -76,10 +155,19 @@ async function graphToken() {
       scope: 'https://graph.microsoft.com/.default',
     }),
   });
-  if (!res.ok) throw new Error(`Microsoft token request failed (${res.status})`);
+  if (!res.ok) throw sendError(`Microsoft token request failed (${res.status})`, res);
   const data = await res.json();
   tokenCache = { token: data.access_token, expires: Date.now() + data.expires_in * 1000 };
   return tokenCache.token;
+}
+
+/** An error that says whether trying again later can help (busy, throttled, network) or not. */
+function sendError(message, res) {
+  const err = new Error(message);
+  err.retryable = res.status === 401 || res.status === 408 || res.status === 429 || res.status >= 500;
+  const after = Number(res.headers.get('retry-after'));
+  if (Number.isFinite(after) && after > 0) err.retryAfter = Math.min(after, 600);
+  return err;
 }
 
 async function sendViaGraph(toEmail, subject, text) {
@@ -96,7 +184,8 @@ async function sendViaGraph(toEmail, subject, text) {
       saveToSentItems: false,
     }),
   });
-  if (!res.ok) throw new Error(`Microsoft sendMail failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+  if (res.status === 401) tokenCache = null; // expired or revoked: get a new one next time
+  if (!res.ok) throw sendError(`Microsoft sendMail failed (${res.status}): ${(await res.text()).slice(0, 300)}`, res);
 }
 
 async function hrAdmins() {

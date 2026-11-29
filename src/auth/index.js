@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { one, many } from '../db.js';
 import { config } from '../config.js';
 import { microsoftRoutes } from './microsoft.js';
+import { safeLocalPath } from '../access.js';
 
 export function loadUser() {
   return async (req, res, next) => {
@@ -59,8 +60,7 @@ export function verifyCsrf(req, res, next) {
 }
 
 function signIn(req, user, res) {
-  const returnTo = req.session.returnTo || '/';
-  const safeReturn = returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/';
+  const safeReturn = safeLocalPath(req.session.returnTo, '/');
   // New session id on sign-in (prevents session fixation).
   req.session.regenerate((err) => {
     if (err) return res.status(500).send('Could not sign in, please try again.');

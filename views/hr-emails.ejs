@@ -3,7 +3,16 @@
 <p class="muted">Which events send an email, and every email the app has prepared. Emails never contain ratings, feedback or HR action points: only who did what, and a link to the app.</p>
 
 <% if (sending) { %>
-  <div class="notice info">Emails are sent from <strong><%= mailFrom %></strong>.</div>
+  <div class="notice info">Emails are sent from <strong><%= mailFrom %></strong>, one at a time (about 24 a minute, to stay within Microsoft's limits).<% if (counts.pending) { %> <strong><%= counts.pending %></strong> waiting to be sent.<% } %></div>
+  <% if (counts.failed) { %>
+    <div class="notice error resend-bar">
+      <span><strong><%= counts.failed %> email<%= counts.failed === 1 ? '' : 's' %> could not be sent</strong>, even after 5 tries. The reason is under each one in the log below.</span>
+      <form method="post" action="/hr/emails/resend">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn primary" type="submit">Send failed emails again</button>
+      </form>
+    </div>
+  <% } %>
 <% } else { %>
   <div class="notice info"><strong>Emails are not being sent yet.</strong> They are prepared and listed below so you can check them. Sending starts once IT has set up Microsoft sign-in and allowed the app to send from a mailbox (see <em>docs/microsoft-sign-in-request.md</em>), and MAIL_FROM is set.</div>
 <% } %>
@@ -32,7 +41,7 @@
             <td class="small"><%= fmtDateTime(e.created_at) %></td>
             <td class="small"><%= e.to_name || '' %><br><span class="muted"><%= e.to_email %></span></td>
             <td><details><summary class="small"><%= e.subject %></summary><div class="feedback-read small"><%= e.body %></div></details></td>
-            <td class="small"><%= { sent: 'Sent', pending: 'Sending…', not_sent: 'Not sent', failed: 'Failed', off: 'Turned off' }[e.status] %><% if (e.error) { %><br><span class="muted"><%= e.error %></span><% } %></td>
+            <td class="small"><%= e.status === 'pending' && e.attempts ? 'Waiting to try again' : { sent: 'Sent', pending: 'Waiting to be sent', not_sent: 'Not sent', failed: 'Failed', off: 'Turned off' }[e.status] %><% if (e.error) { %><br><span class="muted"><%= e.error %></span><% } %></td>
           </tr>
         <% }) %>
       </tbody>

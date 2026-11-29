@@ -41,7 +41,7 @@
     <ul>
       <li><strong>Save draft</strong> at any time and finish later. <strong>Submit</strong> once all nine levels are set.</li>
       <% if (access.role === 'reviewer') { %>
-        <li><%- confirmerName ? `After you submit, <strong>${confirmerName}</strong> checks the review, can adjust it, and confirms it. Then it's complete.` : 'When you submit, the review is complete.' %> HR and the CEO can also make changes until HR releases the cycle.</li>
+        <li><% if (confirmerName) { %>After you submit, <strong><%= confirmerName %></strong> checks the review, can adjust it, and confirms it. Then it's complete.<% } else { %>When you submit, the review is complete.<% } %> HR and the CEO can also make changes until HR releases the cycle.</li>
         <li>You always see the latest version. In <strong>Discussion and changes</strong> (on the right) you see every change made by others, and you can add messages, for example if you disagree with a change.</li>
         <li>Need to change something after submitting? Use <strong>Ask HR to reopen</strong> and explain clearly what and why. HR decides.</li>
       <% } else { %>

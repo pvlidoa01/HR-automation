@@ -15,7 +15,7 @@ import {
 } from '../cycles.js';
 import {
   EMAIL_KINDS, getEmailSettings, saveEmailSettings, emailSendingEnabled,
-  notifyInitiated, notifyReleased, notifyReopened, notifyChangeDecided, safely,
+  notifyInitiated, notifyReleased, notifyReopened, notifyChangeDecided, safely, resendFailed,
 } from '../notify.js';
 import { config } from '../config.js';
 import { buildTree } from '../org.js';
@@ -350,14 +350,24 @@ export function hrRoutes() {
   // Automatic emails: settings and a log of every email.
   router.get('/emails', async (req, res) => {
     const emails = await many('SELECT * FROM email_outbox ORDER BY created_at DESC, id DESC LIMIT 300');
+    const counts = await one(
+      "SELECT count(*) FILTER (WHERE status = 'failed')::int AS failed, count(*) FILTER (WHERE status = 'pending')::int AS pending FROM email_outbox",
+    );
     res.render('hr-emails', {
       title: 'Automatic emails',
       emails,
+      counts,
       settings: await getEmailSettings(),
       EMAIL_KINDS,
       sending: emailSendingEnabled(),
       mailFrom: config.mailFrom,
     });
+  });
+
+  router.post('/emails/resend', async (req, res) => {
+    const n = await resendFailed();
+    flash(req, n ? 'success' : 'error', n ? `Sending ${n} email${n === 1 ? '' : 's'} again.` : 'There are no failed emails to send again.');
+    res.redirect('/hr/emails');
   });
 
   router.post('/emails/settings', async (req, res) => {

@@ -368,3 +368,7 @@ button.linklike { background: none; border: 0; padding: 0; color: var(--accent);
 .dash-table tbody tr[data-row]:hover { transform: scale(1.008); box-shadow: 0 8px 20px rgba(13, 92, 120, 0.16); z-index: 2; }
 .dash-table tbody tr[data-row]:hover td { background: #fff; }
 @media (prefers-reduced-motion: reduce) { .dash-bar .tabs a, .dash-table tbody tr[data-row] { transition: none; } .dash-bar .tabs a:hover, .dash-table tbody tr[data-row]:hover { transform: none; } }
+
+/* HR → Emails: failed emails and the button to send them again */
+.resend-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.resend-bar form { margin: 0; }

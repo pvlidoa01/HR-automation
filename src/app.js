@@ -12,8 +12,9 @@ import { homeRoutes } from './routes/home.js';
 import { hrRoutes } from './routes/hr.js';
 import { reviewRoutes } from './routes/reviews.js';
 import { teamTodo } from './reviews.js';
-import { seesEverything } from './access.js';
+import { seesEverything, safeLocalPath } from './access.js';
 import { getNotifications, markAllRead, markRead } from './notifications.js';
+import { kickEmailsNow } from './notify.js';
 import { levelLabel, SENIORITIES } from './shared/framework.js';
 import { gradeLabel } from './shared/scoring.js';
 import { gradeScaleInner } from './shared/grade-scale.js';
@@ -54,6 +55,7 @@ export function createApp() {
     secret: config.sessionSecret,
     resave: false,
     saveUninitialized: false,
+    rolling: true, // the 8 hours count from the last page opened, not from signing in
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
@@ -98,6 +100,8 @@ export function createApp() {
   app.use(csrf());
 
   app.get('/health', (req, res) => res.send('ok'));
+  // Any visit also restarts the email queue if retries are due (at most every 30 seconds).
+  app.use((req, res, next) => { kickEmailsNow(); next(); });
   app.use(authRoutes());
   app.use(requireLogin);
   app.use(async (req, res, next) => {
@@ -125,8 +129,7 @@ export function createApp() {
   });
   // Opening an item from the bell: mark it read, then go where it points (only paths in this app).
   app.get('/notifications/open', async (req, res) => {
-    const to = String(req.query.to || '');
-    const target = to.startsWith('/') && !to.startsWith('//') ? to : '/dashboard';
+    const target = safeLocalPath(req.query.to, '/dashboard');
     const reviewId = Number(req.query.r);
     const at = new Date(String(req.query.at || ''));
     if (Number.isInteger(reviewId) && reviewId > 0 && !Number.isNaN(at.getTime())) {
@@ -136,8 +139,7 @@ export function createApp() {
   });
   app.post('/notifications/read', async (req, res) => {
     await markAllRead(req.user.id);
-    const back = String(req.body?.back || '');
-    res.redirect(back.startsWith('/') && !back.startsWith('//') ? back : '/dashboard');
+    res.redirect(safeLocalPath(req.body?.back, '/dashboard'));
   });
   app.use(homeRoutes());
   app.use('/hr', hrRoutes());

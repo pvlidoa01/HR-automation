@@ -781,6 +781,7 @@ if (!dbUrl) {
     assert.doesNotMatch(page, /class="bell-count"/, 'the request is the newest item, so everything on that review is read');
     // A link elsewhere is refused.
     assert.equal((await hr.get('/notifications/open?to=//evil.example')).headers.location, '/dashboard');
+    assert.equal((await hr.get(`/notifications/open?to=${encodeURIComponent('/\\evil.example')}`)).headers.location, '/dashboard', 'backslash trick refused');
     // Opening the review also marks it read, and that page's own header is already up to date.
     await mN.post(`/reviews/${rid}/comments`).set('X-Requested-With', 'fetch').type('form').send({ _csrf: mN.csrf, body: 'ONE MORE' });
     assert.match((await hr.get('/hr')).text, /class="bell-count">1</);
@@ -792,5 +793,55 @@ if (!dbUrl) {
     // The CEO sees the request, but it leads to the review (only HR decides).
     const ceo = (await (await as('ceo')).get('/dashboard')).text;
     assert.doesNotMatch(ceo, /Needs your decision/);
+  });
+
+  test('emails go out one at a time, are retried when Microsoft is busy, and HR can resend failed ones', async () => {
+    const { config } = await import('../src/config.js');
+    const notify = await import('../src/notify.js');
+    process.env.EMAIL_SEND_GAP_MS = '0';
+    const saved = { enabled: config.microsoftEnabled, from: config.mailFrom, fetch: globalThis.fetch };
+    Object.assign(config, { microsoftEnabled: true, mailFrom: 'reviews@r3.example' });
+    Object.assign(config.microsoft, { tenantId: 't', clientId: 'c', clientSecret: 's' });
+    let busy = 0;
+    let maxBusy = 0;
+    const sentTo = [];
+    const answers = { 'a@r3.example': [429, 202], 'b@r3.example': [202], 'c@r3.example': [400] };
+    globalThis.fetch = async (url, opts) => {
+      if (String(url).includes('/oauth2/')) return new Response(JSON.stringify({ access_token: 'x', expires_in: 3600 }));
+      busy += 1;
+      maxBusy = Math.max(maxBusy, busy);
+      await new Promise((r) => setTimeout(r, 5));
+      busy -= 1;
+      const to = JSON.parse(opts.body).message.toRecipients[0].emailAddress.address;
+      const code = answers[to].shift();
+      if (code === 202) sentTo.push(to);
+      return new Response(code === 202 ? null : 'nope', { status: code, headers: code === 429 ? { 'Retry-After': '1' } : {} });
+    };
+    try {
+      await pool.query('DELETE FROM email_outbox');
+      for (const x of ['a', 'b', 'c']) await notify.queueEmail('cycle_initiated', { email: `${x}@r3.example`, name: x }, 'S', 'B');
+      await notify.kickEmails(); // let the queue the inserts started finish
+      await notify.sendQueuedEmails({ gapMs: 0 });
+      assert.equal(maxBusy, 1, 'never two sends at the same time');
+      const st = async () => Object.fromEntries((await pool.query('SELECT to_email, status, attempts FROM email_outbox')).rows.map((r) => [r.to_email, `${r.status}/${r.attempts}`]));
+      assert.deepEqual(await st(), { 'a@r3.example': 'pending/1', 'b@r3.example': 'sent/0', 'c@r3.example': 'failed/1' }, '429 waits for a retry; 400 fails at once');
+      await new Promise((r) => setTimeout(r, 1100)); // Retry-After: 1
+      await notify.sendQueuedEmails({ gapMs: 0 });
+      assert.equal((await st())['a@r3.example'], 'sent/1');
+
+      // HR sees the failed one and sends it again.
+      const hr = await as('hr');
+      const page = (await hr.get('/hr/emails')).text;
+      assert.match(page, /1 email could not be sent/);
+      answers['c@r3.example'].push(202);
+      assert.equal((await hr.post('/hr/emails/resend').type('form').send({ _csrf: hr.csrf })).status, 302);
+      await notify.kickEmails();
+      assert.deepEqual(sentTo, ['b@r3.example', 'a@r3.example', 'c@r3.example']);
+      assert.doesNotMatch((await hr.get('/hr/emails')).text, /could not be sent/);
+    } finally {
+      globalThis.fetch = saved.fetch;
+      Object.assign(config, { microsoftEnabled: saved.enabled, mailFrom: saved.from });
+      delete process.env.EMAIL_SEND_GAP_MS;
+    }
   });
 }

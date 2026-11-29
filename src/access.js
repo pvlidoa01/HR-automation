@@ -175,6 +175,16 @@ export function parseId(value) {
   return Number.isInteger(n) && n > 0 && n <= 2147483647 ? n : null;
 }
 
+/**
+ * A path inside this app that is safe to redirect to, or the fallback. Refuses anything a browser
+ * could read as another website: "//evil.com", "/\\evil.com" (browsers treat \\ like /), control characters.
+ */
+export function safeLocalPath(value, fallback = '/') {
+  const p = String(value || '');
+  if (!p.startsWith('/') || p.startsWith('//') || p.includes('\\') || /[\u0000-\u001f\u007f]/.test(p)) return fallback;
+  return p;
+}
+
 export function isHr(user) {
   return user?.global_role === 'hr_admin';
 }
