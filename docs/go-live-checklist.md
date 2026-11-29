@@ -1,36 +1,66 @@
-# Go-live checklist (real data)
+# Go-live roadmap: from test to real data
 
-Do these in order. Nothing real goes into the app before step 6.
+Follow the phases in order. Real employee data goes in only in Phase D.
+Replit's screens may look slightly different from what is written here: take a screenshot and ask if unsure.
 
-## Before publishing
-1. The code is in R3's GitHub (not the personal repo) and the app runs in the Replit account owned by R3.
-2. Decide the database with IT: Replit's own production database, or R3's AWS Postgres in the EU.
-3. Never upload the real employee Excel in the development version: its address has test login on.
+## What "secrets" are
+The code (on GitHub) is like an instruction manual: anyone with access to the repository can read it.
+Secrets are the keys and personal settings (passwords, first HR admin, mailbox). They are never written in
+the code: Replit keeps them in a locked drawer called **Secrets** and gives them to the app when it runs.
 
-## Publishing (Replit → Publish)
-4. Advanced → Geography: **Europe**. This can only be chosen at the first publish and never changed.
-5. Deployment type: a **Reserved VM** (always on) for the cycle, so emails keep going out in the background.
-   Autoscale can pause the app between visits.
-6. Production secrets (Publishing → Production app secrets), never in the code:
-   - `SESSION_SECRET`: a new random string of 40+ characters (not the development one)
-   - `APP_BASE_URL`: the published address (or the company address, if IT sets one up)
-   - `INITIAL_HR_ADMIN_EMAIL` = deg@r3robotics.ai, `INITIAL_HR_ADMIN_NAME` = Daria Egorova
-   - `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_ALLOWED_EMAIL_DOMAINS` = r3robotics.ai (from IT)
-   - `MAIL_FROM`: the shared mailbox IT allowed the app to send from
-   - `NOTION_TOKEN`
-   - `ALLOW_TEST_LOGIN` **not set** (or `false`)
-7. Give IT the sign-in address for Entra: `<APP_BASE_URL>/auth/microsoft/callback`.
+There are two separate drawers:
+- **Development secrets**: the workspace used for building and testing (test login on, fake people).
+- **Production secrets** (Publishing → Production app secrets): the published app real people use. Nothing is copied over.
 
-## First checks on the published app
-8. Daria signs in with Microsoft. She sees HR admin.
-9. Antoine, one manager and someone who uses an email alias sign in. Anyone who gets
-   "isn't part of any review cycle" has a sign-in email different from the Excel: fix the email in the Excel.
-10. Send one test email (e.g. reopen and approve a test review) and check HR admin → Emails says "Sent".
-11. Delete any test cycle created during these checks (HR admin → Cycles → Cancel cycle).
+### The production secrets
+| Secret | Meaning | Who gives it |
+|---|---|---|
+| `SESSION_SECRET` | Long random password that keeps people signed in safely. New, not the test one. | Claude generates it |
+| `APP_BASE_URL` | The app's address, e.g. `https://r3-performance-review.replit.app` | Chosen when publishing |
+| `INITIAL_HR_ADMIN_EMAIL` / `INITIAL_HR_ADMIN_NAME` | `deg@r3robotics.ai` / `Daria Egorova` | Alessandro |
+| `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | "Sign in with Microsoft" keys | Oybek (Entra) |
+| `MS_ALLOWED_EMAIL_DOMAINS` | `r3robotics.ai` (only R3 accounts can sign in) | Alessandro |
+| `MAIL_FROM` | Mailbox the emails are sent from | Oybek |
+| `NOTION_TOKEN` | Read-only Notion key: copy it from the workspace Secrets, never paste it in a chat | Already exists |
+| `ALLOW_TEST_LOGIN` | Only during Phase B (see below), then deleted | — |
 
-## Before initiating the cycle
-12. HR admin → Access: add the backup HR admin, and set **Antoine as CEO**. Do this before initiating:
-    otherwise reviews written by the heads wait for Antoine to confirm them.
-13. Set-up step 1: sync the skills with Notion. Then download the template, fill it, upload it, check the preview.
-14. Initiate. The managers' emails go out one at a time (about 24 a minute): check HR admin → Emails
-    a few minutes later. Use "Send failed emails again" if any failed.
+## Phase A: before publishing
+1. Oybek creates the R3 GitHub repository (ticket) and the code moves there.
+2. The R3-owned paid Replit account is ready; import the project from the R3 GitHub.
+3. In the workspace, check the app runs with fake data as usual.
+
+## Phase B: first publish, fake data only (do this early, not the week of the cycle)
+4. Replit → **Publish**:
+   - Deployment type: **Reserved VM** (always on, so emails keep going out).
+   - Advanced → Geography: **Europe**. It can never be changed afterwards.
+   - Choose the address (e.g. `r3-performance-review.replit.app`) → this is `APP_BASE_URL`.
+5. Production app secrets: add `SESSION_SECRET`, `APP_BASE_URL`, Daria's email and name,
+   `MS_ALLOWED_EMAIL_DOMAINS`, `NOTION_TOKEN`.
+   The Microsoft keys don't exist yet and the app needs a way to sign in, so **for this phase only** also add
+   `ALLOW_TEST_LOGIN=true` and `ALLOW_TEST_LOGIN_ON_DEPLOYMENT=true`. Fake data only while these are on.
+6. Publish. Check that the app opens, the database works and Daria (test login) is HR admin.
+   Alessandro can be added as HR admin here to try things out (fake data only).
+
+## Phase C: Microsoft sign-in and email (Oybek, about one day)
+7. Send Oybek the sign-in address: `APP_BASE_URL` + `/auth/microsoft/callback`.
+   He registers the app in Microsoft Entra and sets up the mailbox, then gives the `MS_...` keys and the mailbox address.
+8. Production app secrets: add `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MAIL_FROM`;
+   **delete** `ALLOW_TEST_LOGIN` and `ALLOW_TEST_LOGIN_ON_DEPLOYMENT`. Publish again.
+   From now on only "Sign in with Microsoft" exists.
+9. Remove everything fake from Phase B (with Claude's help): test cycles, test people,
+   and Alessandro's HR admin access (unless Daria and Antoine decide otherwise).
+
+## Phase D: checks, then real data
+10. Daria signs in with Microsoft and sees HR admin. Then Antoine, one manager and someone who uses an
+    email alias sign in. Anyone told "isn't part of any review cycle" has a sign-in email different from
+    the Excel: correct the Excel.
+11. Check one real email arrives (HR admin → Emails says "Sent").
+12. Daria → HR admin → Access: adds the backup HR admin and sets **Antoine as CEO**,
+    before initiating (otherwise reviews written by the heads wait for Antoine to confirm them).
+13. Daria → set-up step 1: sync skills with Notion. Download the template, fill it, upload it, check the preview.
+14. Daria initiates the cycle. Managers' emails go out one at a time (about 24 a minute): a few minutes later
+    check HR admin → Emails, and use "Send failed emails again" if any failed.
+
+## Changing the app later
+Claude pushes to GitHub → `git pull` in the workspace → test with fake data → press **Publish** again.
+Real data lives only in the published app; it is never copied into the workspace.
