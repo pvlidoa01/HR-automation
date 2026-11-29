@@ -1,6 +1,21 @@
 # Go-live roadmap: from test to real data
 
 Follow the phases in order. Real employee data goes in only in Phase D.
+
+## Timetable (draft, dates to confirm)
+The deployment phases run at the same time as the app fixes Daria asks for: fixes are simply published again on top.
+
+| Dates | Deployment (Alessandro + Oybek) | App fixes (Alessandro + Claude) |
+|---|---|---|
+| Mon 30 Nov | Ask Oybek: R3 GitHub repo, R3 Replit account, company address (e.g. `reviews.r3robotics.ai`), and to block one day in the week of 7 Dec for Microsoft sign-in + mailbox. Get Juan's OK. | Review with Daria, collect her requests |
+| Tue 1 – Wed 2 Dec | Phase A | Database start-up change; Daria's fixes start |
+| Thu 3 – Fri 4 Dec | Phase B (first publish, fake data) + company address linked | Daria's fixes, tested in the workspace |
+| Mon 7 – Wed 9 Dec | Phase C (Oybek: Microsoft sign-in + mailbox) | Last fixes. **Wed 9 Dec: code freeze** (only urgent bug fixes after) |
+| Thu 10 – Fri 11 Dec | Phase D checks + mini test cycle | Fix what the tests reveal |
+| Fri 11 Dec | Daria: remove Alessandro, add backup, Antoine as CEO, sync Notion, upload the real Excel | — |
+| Mon 14 Dec | **Daria initiates the cycle** | — |
+
+The weekend of 12–13 Dec is a buffer, not planned work.
 Replit's screens may look slightly different from what is written here: take a screenshot and ask if unsure.
 
 ## What "secrets" are
@@ -33,12 +48,18 @@ There are two separate drawers:
 4. Replit → **Publish**:
    - Deployment type: **Reserved VM** (always on, so emails keep going out).
    - Advanced → Geography: **Europe**. It can never be changed afterwards.
-   - Choose the address (e.g. `r3-performance-review.replit.app`) → this is `APP_BASE_URL`.
+   - Choose the Replit address (e.g. `r3-performance-review.replit.app`). It stays the same at every later publish.
 5. Production app secrets: add `SESSION_SECRET`, `APP_BASE_URL`, Daria's email and name,
    `MS_ALLOWED_EMAIL_DOMAINS`, `NOTION_TOKEN`.
    The Microsoft keys don't exist yet and the app needs a way to sign in, so **for this phase only** also add
    `ALLOW_TEST_LOGIN=true` and `ALLOW_TEST_LOGIN_ON_DEPLOYMENT=true`. Fake data only while these are on.
-6. Publish. Check that the app opens, the database works and Daria (test login) is HR admin.
+6. Publish.
+   **Company address:** in the published app's settings, add the custom domain agreed with Oybek
+   (e.g. `reviews.r3robotics.ai`). Replit shows a few DNS records: send them to Oybek, who adds them to R3's
+   domain. When Replit shows the domain as verified, set `APP_BASE_URL=https://reviews.r3robotics.ai`
+   and publish again. Do this **before Phase C**: Microsoft sign-in is tied to this exact address.
+   (Without a company address, `APP_BASE_URL` is the Replit address.)
+   Then check that the app opens, the database works and Daria (test login) is HR admin.
    Daria (test login) → HR admin → Access: add **Alessandro as HR admin with his real email** (apu@r3robotics.ai),
    so he can check everything end to end until step 12. HR admins are limited to two: Daria + Alessandro for now,
    the real backup replaces Alessandro in step 12.
