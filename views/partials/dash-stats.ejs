@@ -28,7 +28,7 @@
         </div>
         <div class="st-hl">
           <span class="st-hl-n st-c-A_PLAYER"><%= s.highlights.aPlayers %></span>
-          <span>A-Player<%= s.highlights.aPlayers === 1 ? '' : 's' %> <span class="muted">(<%= pct(s.highlights.aPlayers, s.done) %>%)</span></span>
+          <span>A-Player<%= s.highlights.aPlayers === 1 ? '' : 's' %> <span class="muted">· <%= pct(s.highlights.aPlayers, s.highlights.aBase) %>%<%= s.highlights.aBase < s.done ? ` of the ${s.highlights.aBase}` + " who can reach it (not possible at the most senior levels)" : '' %></span></span>
         </div>
         <% if (s.highlights.strongest) { const d = s.highlights.strongest; %>
           <div class="st-hl"><span class="st-hl-k">💪 Strongest</span><span><strong><%= d.label %></strong>: <%= pct(d.atOrAbove, d.n) %>% of ratings at or above the bar</span></div>
@@ -48,7 +48,7 @@
         </div>
         <div class="st-explore-out" data-stats-out></div>
       </div>
-      <script type="application/json" id="stats-data"><%- JSON.stringify({ people: s.people, dimLabels: s.dimLabels, totals: s.totals, managerTone: s.managerTone, aPlayerReach: s.aPlayerReach }).replace(/</g, '\\u003c') %></script>
+      <script type="application/json" id="stats-data"><%- JSON.stringify({ people: s.people, dimLabels: s.dimLabels, totals: s.totals, aPlayerReach: s.aPlayerReach }).replace(/</g, '\\u003c') %></script>
     <% } %>
   </div>
 </details>

@@ -76,6 +76,7 @@ export function cycleStats(rows, viewerId, talentBar = {}) {
     seniority: r.seniority || '—',
     manager: r.reviewer_name || '—',
     grade: r.grades.overall,
+    canA: null, // filled in below, once we know which seniorities can reach A-Player
     dims: dimGroups.map(({ keys }) => {
       const xs = keys.map((k) => r.grades.dimensions[k]).filter((x) => typeof x?.diff === 'number');
       return [xs.filter((x) => x.diff >= 0).length, xs.length];
@@ -93,6 +94,8 @@ export function cycleStats(rows, viewerId, talentBar = {}) {
     const best = fivesNeeded[0] + fivesNeeded[1];
     aPlayerReach[sen] = best === Infinity ? 'never' : best >= 3 ? 'hard' : 'yes';
   }
+  for (const p of people) p.canA = aPlayerReach[p.seniority] !== 'never';
+  const aBase = people.filter((p) => p.canA).length;
   const result = {
     aPlayerReach,
     people,
@@ -102,12 +105,12 @@ export function cycleStats(rows, viewerId, talentBar = {}) {
       seniority: Object.fromEntries(group(all, [], (r) => r.seniority).map((g) => [g.name, g.total])),
       manager: Object.fromEntries(group(all, [], (r) => r.reviewer_name).map((g) => [g.name, g.total])),
     },
-    managerTone: {},
     total: all.length,
     done: done.length,
     dist,
     highlights: {
       aPlayers: dist.A_PLAYER,
+      aBase,
       meet: dist.A_PLAYER + dist.ABOVE_BAR,
       belowSomewhere,
       strongest: ranked[0] || null,
@@ -119,6 +122,5 @@ export function cycleStats(rows, viewerId, talentBar = {}) {
       .sort((a, b) => ['Junior', 'Mid', 'Senior', 'Lead', 'Head', 'VP'].indexOf(a.name) - ['Junior', 'Mid', 'Senior', 'Lead', 'Head', 'VP'].indexOf(b.name)),
     byManager: byManager.sort((a, b) => (b.gap ?? -9) - (a.gap ?? -9)),
   };
-  for (const m of result.byManager) result.managerTone[m.name] = m.tone;
   return result;
 }
