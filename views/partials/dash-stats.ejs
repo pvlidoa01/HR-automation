@@ -1,6 +1,6 @@
 <%#
   The "Statistics" panel on the dashboard: closed by default, so the main view stays as it is.
-  Interactive: choose Everyone / Department / Seniority / Manager and see the grades as pie charts
+  Interactive: choose Everyone or one department / seniority / manager and see its grades as columns
   (public/js/stats.js draws them from the data below). Locals: stats (from src/stats.js)
 %>
 <%
@@ -39,9 +39,9 @@
         <div class="st-controls" role="group" aria-label="Show the grades for">
           <span class="st-controls-label">Show grades for</span>
           <button type="button" class="st-chip" data-by="all">Everyone</button>
-          <button type="button" class="st-chip" data-by="department">Each department</button>
-          <button type="button" class="st-chip" data-by="seniority">Each seniority</button>
-          <button type="button" class="st-chip" data-by="manager">Each manager</button>
+          <button type="button" class="st-chip" data-by="department">A department</button>
+          <button type="button" class="st-chip" data-by="seniority">A seniority</button>
+          <button type="button" class="st-chip" data-by="manager">A manager's team</button>
         </div>
         <div class="st-explore-out" data-stats-out></div>
       </div>
