@@ -9,7 +9,7 @@
     { key: 'not_started', label: 'Not started', n: counts.not_started },
     { key: 'draft', label: 'In progress', n: counts.draft },
     { key: 'submitted', label: 'Waiting for confirmation', n: counts.submitted },
-    { key: 'closed', label: 'Completed', n: counts.closed },
+    { key: 'closed', label: 'Completed', n: counts.closed + counts.released },
     { key: 'released', label: 'Released', n: counts.released },
   ];
   const viewHref = (v) => `/cycles/${cycle.id}${v === 'reviews' ? '' : `?view=${v}`}`;
@@ -41,8 +41,8 @@
       not_started: ['Manager hasn\'t started', '#9aa3b2'],
       draft: ['Draft saved, not submitted', '#d9a21b'],
       submitted: ['With the second level', '#4f7bd9'],
-      closed: ['Final, not released yet', '#1f7a43'],
-      released: ['The employee can read it', '#5b9bd5'],
+      closed: ['Final (released or not yet)', '#1f7a43'],
+      released: ['Completed and shared with the employee', '#5b9bd5'],
     };
     const days = isOpen ? daysUntil(cycle.deadline) : null;
     const R = 40, CIRC = 2 * Math.PI * R;
@@ -146,7 +146,7 @@
             <td><%= m.not_started || '' %></td>
             <td><%= m.draft || '' %></td>
             <td><%= m.submitted || '' %></td>
-            <td><%= m.closed || '' %></td>
+            <td><%= (m.closed + m.released) || '' %></td>
             <td><%= m.released || '' %></td>
             <td><div class="progress"><span style="width:<%= Math.round((m.closed + m.released) / m.total * 100) %>%"></span></div></td>
           </tr>

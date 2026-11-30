@@ -34,7 +34,7 @@ function apply() {
       && (!state.manager || d.manager === state.manager)
       && (!state.dept || d.dept === state.dept)
       && (!state.status
-        || (state.status === 'request' ? d.request === '1' : state.status === 'new' ? d.new === '1' : d.status === state.status));
+        || (state.status === 'request' ? d.request === '1' : state.status === 'new' ? d.new === '1' : state.status === 'closed' ? ['closed', 'released'].includes(d.status) : d.status === state.status));
     tr.hidden = !ok;
     if (ok) shown += 1;
   }
