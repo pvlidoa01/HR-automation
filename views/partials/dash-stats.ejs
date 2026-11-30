@@ -1,6 +1,6 @@
 <%#
   The "Statistics" panel on the dashboard: closed by default, so the main view stays as it is.
-  Interactive: choose Everyone or one department / seniority / manager and see its grades as columns
+  Interactive (public/js/stats.js): Everyone = the four grades; by department / seniority / manager = who meets the bar, per group
   (public/js/stats.js draws them from the data below). Locals: stats (from src/stats.js)
 %>
 <%
@@ -28,7 +28,7 @@
         </div>
         <div class="st-hl">
           <span class="st-hl-n st-c-A_PLAYER"><%= s.highlights.aPlayers %></span>
-          <span>A-Player<%= s.highlights.aPlayers === 1 ? '' : 's' %> <span class="muted">· <%= pct(s.highlights.aPlayers, s.highlights.aBase) %>%<%= s.highlights.aBase < s.done ? ` of the ${s.highlights.aBase}` + " who can reach it (not possible at the most senior levels)" : '' %></span></span>
+          <span>A-Player<%= s.highlights.aPlayers === 1 ? '' : 's' %> <span class="muted">(<%= pct(s.highlights.aPlayers, s.done) %>%)</span></span>
         </div>
         <% if (s.highlights.strongest) { const d = s.highlights.strongest; %>
           <div class="st-hl"><span class="st-hl-k">💪 Strongest</span><span><strong><%= d.label %></strong>: <%= pct(d.atOrAbove, d.n) %>% of ratings at or above the bar</span></div>
@@ -40,15 +40,15 @@
 
       <div class="st-explore" data-stats-explore>
         <div class="st-controls" role="group" aria-label="Show the grades for">
-          <span class="st-controls-label">Show grades for</span>
+          <span class="st-controls-label">Show</span>
           <button type="button" class="st-chip" data-by="all">Everyone</button>
-          <button type="button" class="st-chip" data-by="department">A department</button>
-          <button type="button" class="st-chip" data-by="seniority">A seniority</button>
-          <button type="button" class="st-chip" data-by="manager">A manager's team</button>
+          <button type="button" class="st-chip" data-by="department">By department</button>
+          <button type="button" class="st-chip" data-by="seniority">By seniority</button>
+          <button type="button" class="st-chip" data-by="manager">By manager</button>
         </div>
         <div class="st-explore-out" data-stats-out></div>
       </div>
-      <script type="application/json" id="stats-data"><%- JSON.stringify({ people: s.people, dimLabels: s.dimLabels, totals: s.totals, aPlayerReach: s.aPlayerReach }).replace(/</g, '\\u003c') %></script>
+      <script type="application/json" id="stats-data"><%- JSON.stringify({ people: s.people, dimLabels: s.dimLabels, totals: s.totals }).replace(/</g, '\\u003c') %></script>
     <% } %>
   </div>
 </details>

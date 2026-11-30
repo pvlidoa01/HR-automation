@@ -500,3 +500,23 @@ button.linklike { background: none; border: 0; padding: 0; color: var(--accent);
 .st-detail { display: grid; grid-template-columns: 1.1fr 1fr; gap: 32px; background: #fff; border: 1px solid #e4e7ec; border-radius: 14px; padding: 18px 20px; }
 @media (max-width: 860px) { .st-detail { grid-template-columns: 1fr; } }
 .st-detail h4 { margin: 0 0 4px; font-size: 16px; }
+
+/* Statistics → by department / seniority / manager: who meets the bar, one row per group */
+.st-rank-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: #5b6472; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 12px 6px; }
+.st-rank-head span:last-child { text-transform: none; letter-spacing: 0; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+.st-rank-avg-key { display: inline-block; width: 0; height: 14px; border-left: 2px dashed #1d2430; margin: 0 2px 0 8px; }
+.st-ranks { display: flex; flex-direction: column; gap: 6px; }
+.st-rank { border: 1px solid #e4e7ec; border-radius: 12px; background: #fff; }
+.st-rank.open { border-color: #0d5c78; box-shadow: 0 6px 16px rgba(13, 40, 60, 0.08); }
+.st-rank-row { font: inherit; width: 100%; display: grid; grid-template-columns: minmax(150px, 220px) 1fr 56px minmax(0, 110px) 72px; align-items: center; gap: 14px; padding: 10px 12px; background: none; border: 0; cursor: pointer; text-align: left; border-radius: 12px; }
+.st-rank-row:hover:not(:disabled) { background: #f6f8fa; }
+.st-rank-row:disabled { cursor: default; opacity: 0.55; }
+.st-rank-name { display: flex; flex-direction: column; }
+.st-rank-name span { font-size: 12px; color: #6b7280; }
+.st-rank-track { position: relative; height: 16px; background: #f1f3f6; border-radius: 5px; }
+.st-rank-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #1f7a43; border-radius: 5px; }
+.st-rank-avg { position: absolute; top: -4px; bottom: -4px; border-left: 2px dashed #1d2430; }
+.st-rank-n { text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; }
+.st-rank-go { font-size: 12.5px; color: #0d5c78; font-weight: 600; text-align: right; }
+.st-rank-detail { padding: 4px 16px 16px; max-width: 640px; }
+@media (max-width: 760px) { .st-rank-row { grid-template-columns: 1fr 56px; } .st-rank-track { grid-column: 1 / -1; } .st-rank-tag, .st-rank-go { display: none; } }
