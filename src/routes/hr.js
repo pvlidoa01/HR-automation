@@ -1,3 +1,4 @@
+import { exportData, buildWorkbook, exportFileName } from '../export.js';
 import express from 'express';
 import multer from 'multer';
 import { one, many, query } from '../db.js';
@@ -354,6 +355,37 @@ export function hrRoutes() {
   });
 
   // Automatic emails: settings and a log of every email.
+  // Excel export of a cycle (HR admins only, like everything under /hr). Every download is recorded.
+  router.get('/export', async (req, res) => {
+    const cycles = await many(
+      `SELECT c.id, c.name, c.status, c.deadline,
+              count(r.id)::int AS people,
+              count(r.id) FILTER (WHERE r.status = 'closed')::int AS completed,
+              count(r.id) FILTER (WHERE r.released_at IS NOT NULL)::int AS released
+         FROM cycles c LEFT JOIN reviews r ON r.cycle_id = c.id
+        WHERE c.status <> 'setup'
+        GROUP BY c.id ORDER BY c.created_at DESC`,
+    );
+    const downloads = await many(
+      `SELECT x.*, u.name AS user_name FROM exports x LEFT JOIN users u ON u.id = x.user_id ORDER BY x.at DESC LIMIT 100`,
+    );
+    res.render('hr-export', { title: 'HR admin · Export', cycles, downloads });
+  });
+
+  router.get('/export/:id.xlsx', async (req, res) => {
+    const id = Number(req.params.id);
+    const data = Number.isInteger(id) ? await exportData(id, req.user.id) : null;
+    if (!data || data.cycle.status === 'setup') return res.status(404).render('error', { title: 'Not found', message: 'This cycle has no reviews to export.' });
+    const wb = buildWorkbook(data, `${req.user.name} (${req.user.email})`);
+    const buffer = await wb.xlsx.writeBuffer();
+    await query('INSERT INTO exports (cycle_id, cycle_name, user_id, rows) VALUES ($1, $2, $3, $4)', [id, data.cycle.name, req.user.id, data.rows.length]);
+    console.log(`Export of "${data.cycle.name}" (${data.rows.length} reviews) downloaded by ${req.user.email}`);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${exportFileName(data.cycle)}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(Buffer.from(buffer));
+  });
+
   router.get('/emails', async (req, res) => {
     const emails = await many('SELECT * FROM email_outbox ORDER BY created_at DESC, id DESC LIMIT 300');
     const counts = await one(

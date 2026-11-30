@@ -1,0 +1,38 @@
+<%- include('partials/header') %>
+<%- include('partials/hr-tabs', { active: 'export' }) %>
+<p class="muted">Download a cycle as an Excel file: an <strong>Overview</strong> sheet with one row per person (status, grades, ratings and HR action points) and a <strong>Feedback</strong> sheet with each rating, the expected level, the feedback text and the action plan.
+  You can export at any time: the file is a snapshot of that moment.</p>
+<div class="notice info"><strong>Confidential:</strong> the file contains HR action points on salary, equity and promotion. Only HR admins can download it, and every download is recorded below. Your own review is never included.</div>
+
+<div class="card table-wrap" style="padding:0">
+  <table>
+    <thead><tr><th>Cycle</th><th>People</th><th>Completed</th><th>Released</th><th></th></tr></thead>
+    <tbody>
+      <% if (!cycles.length) { %><tr><td colspan="5" class="muted">No cycle has started yet.</td></tr><% } %>
+      <% cycles.forEach(c => { %>
+        <tr>
+          <td><strong><%= c.name %></strong> <span class="badge cycle-<%= c.status %>"><%= { open: 'Open', released: 'Released' }[c.status] %></span>
+            <% if (c.deadline) { %><br><span class="muted small">Deadline <%= fmtDate(c.deadline) %></span><% } %></td>
+          <td><%= c.people %></td>
+          <td><%= c.completed + c.released %> / <%= c.people %></td>
+          <td><%= c.released %> / <%= c.people %></td>
+          <td class="row-actions" style="text-align:right"><a class="btn primary small" href="/hr/export/<%= c.id %>.xlsx">Download Excel</a></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+
+<h2>Downloads</h2>
+<div class="card table-wrap" style="padding:0">
+  <table>
+    <thead><tr><th>When</th><th>Who</th><th>Cycle</th><th>Reviews in the file</th></tr></thead>
+    <tbody>
+      <% if (!downloads.length) { %><tr><td colspan="4" class="muted">No downloads yet.</td></tr><% } %>
+      <% downloads.forEach(d => { %>
+        <tr><td class="nowrap"><%= fmtDateTime(d.at) %></td><td><%= d.user_name || '—' %></td><td><%= d.cycle_name %></td><td><%= d.rows %></td></tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+<%- include('partials/footer') %>

@@ -346,6 +346,41 @@ if (!dbUrl) {
     assert.equal(rating, 3, 'no edits after release');
   });
 
+  test('HR exports a cycle to Excel (with HR action points); every download is recorded; nobody else can', async () => {
+    const { default: ExcelJS } = await import('exceljs');
+    const hr = await as('hr');
+    const page = await hr.get('/hr/export');
+    assert.equal(page.status, 200);
+    assert.match(page.text, /Download Excel/);
+    const file = await hr.get(`/hr/export/${ids.c1}.xlsx`).buffer(true).parse((res, cb) => {
+      const chunks = []; res.on('data', (c) => chunks.push(c)); res.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    assert.equal(file.status, 200);
+    assert.match(file.headers['content-disposition'], /attachment; filename=".*\.xlsx"/);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(file.body);
+    assert.deepEqual(wb.worksheets.map((w) => w.name), ['Overview', 'Feedback', 'About this file']);
+    const ov = wb.getWorksheet('Overview');
+    const people = (await pool.query('SELECT count(*)::int AS n FROM reviews WHERE cycle_id = $1', [ids.c1])).rows[0].n;
+    assert.equal(ov.rowCount, people + 1, 'one row per person');
+    const text = JSON.stringify(ov.getSheetValues());
+    assert.match(text, /SECRET-SALARY-NOTE/, 'HR action points are in the export');
+    assert.match(text, /Overall grade/);
+    const fb = wb.getWorksheet('Feedback');
+    assert.equal(fb.rowCount, people * 10 + 1, 'nine dimensions and the action plan per person');
+    assert.match(JSON.stringify(fb.getSheetValues()), /Visible feedback text/);
+    assert.doesNotMatch(JSON.stringify(fb.getSheetValues()), /SECRET-SALARY-NOTE/);
+    const logged = (await pool.query('SELECT * FROM exports WHERE cycle_id = $1', [ids.c1])).rows;
+    assert.equal(logged.length, 1);
+    assert.equal(logged[0].rows, people);
+    assert.match((await hr.get('/hr/export')).text, /C1/);
+
+    for (const who of ['ceo', 'mA', 'emp1']) {
+      assert.notEqual((await (await as(who)).get(`/hr/export/${ids.c1}.xlsx`)).status, 200, `${who} cannot download`);
+    }
+    assert.equal((await pool.query('SELECT count(*)::int AS n FROM exports')).rows[0].n, 1);
+  });
+
   test('a new manager can read earlier reviews of their report, without HR points', async () => {
     const c2 = await makeCycle('C2', [['emp1', 'Eng', 'mB']]);
     await initiateCycle(c2);
