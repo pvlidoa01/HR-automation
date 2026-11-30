@@ -359,13 +359,17 @@ if (!dbUrl) {
     assert.match(file.headers['content-disposition'], /attachment; filename=".*\.xlsx"/);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(file.body);
-    assert.deepEqual(wb.worksheets.map((w) => w.name), ['About this file', 'Overview', 'Feedback']);
+    assert.deepEqual(wb.worksheets.map((w) => w.name), ['About this file', 'Statistics', 'Overview', 'Feedback']);
     const ov = wb.getWorksheet('Overview');
     const people = (await pool.query('SELECT count(*)::int AS n FROM reviews WHERE cycle_id = $1', [ids.c1])).rows[0].n;
     assert.equal(ov.rowCount, people + 1, 'one row per person');
     const text = JSON.stringify(ov.getSheetValues());
     assert.match(text, /SECRET-SALARY-NOTE/, 'HR action points are in the export');
     assert.match(text, /Overall grade/);
+    const stats = JSON.stringify(wb.getWorksheet('Statistics').getSheetValues());
+    assert.match(stats, /Meeting the bar, per dimension/);
+    assert.match(stats, /By department/);
+    assert.doesNotMatch(stats, /SECRET-SALARY-NOTE/);
     const fb = wb.getWorksheet('Feedback');
     assert.equal(fb.rowCount, people * 10 + 1, 'nine dimensions and the action plan per person');
     assert.match(JSON.stringify(fb.getSheetValues()), /Visible feedback text/);

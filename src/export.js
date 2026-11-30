@@ -9,6 +9,7 @@ import { listReviews, STATUS_LABELS } from './reviews.js';
 import { DIMENSIONS, CATEGORIES, levelLabel } from './shared/framework.js';
 import { GRADES } from './shared/scoring.js';
 import { config } from './config.js';
+import { cycleStats } from './stats.js';
 
 const GRADE_FILL = {
   A_PLAYER: 'FFD6EFDD',
@@ -82,6 +83,7 @@ export function buildWorkbook({ cycle, rows, excludedOwn }, exportedBy) {
   const dimLabel = (r, d) => (d.key.startsWith('skill') ? r.skillNames[d.key] || d.label : d.label);
   // "About this file" is the first tab (filled in at the end).
   const ab = wb.addWorksheet('About this file');
+  const st = wb.addWorksheet('Statistics', { views: [{ showGridLines: false }] });
 
   // ---- Overview: one row per person
   const ov = wb.addWorksheet('Overview', { views: [{ state: 'frozen', xSplit: 1, ySplit: 1 }] });
@@ -194,14 +196,137 @@ export function buildWorkbook({ cycle, rows, excludedOwn }, exportedBy) {
     ['Status of the cycle', cycle.status === 'released' ? 'Every review released' : 'Open: this file is a snapshot, reviews may still change'],
     ['Confidential', 'Contains HR action points on salary, equity and promotion. Share only with people allowed to see them.'],
     ...(excludedOwn ? [['Not included', 'Your own review (as in the app, you never see it here).']] : []),
-    ['Sheets', 'Overview: one row per person. Feedback: one row per person and dimension, then their action plan.'],
+    ['Sheets', 'Statistics: the figures of the dashboard\'s Statistics panel. Overview: one row per person. Feedback: one row per person and dimension, then their action plan.'],
   ].forEach(([k, v], i) => {
     ab.getCell(`A${i + 1}`).value = k;
     ab.getCell(`A${i + 1}`).font = { bold: true };
     ab.getCell(`B${i + 1}`).value = v;
     ab.getCell(`B${i + 1}`).alignment = { wrapText: true, vertical: 'top' };
   });
+  fillStatistics(st, rows, cycle);
   return wb;
+}
+
+// ---- Statistics: the same figures as the dashboard's Statistics panel, as tables.
+const GRADES_WORST_FIRST = ['VALUES_CONCERN', 'UNDERPERFORMER', 'ABOVE_BAR', 'A_PLAYER'];
+const SENIORITY_ORDER = ['Junior', 'Mid', 'Senior', 'Lead', 'Head', 'VP'];
+
+function fillStatistics(ws, rows, cycle) {
+  const s = cycleStats(rows, null, cycle.talent_bar);
+  ws.columns = [{ width: 30 }, { width: 13 }, { width: 13 }, { width: 15 }, { width: 15 }, { width: 16 }, { width: 16 }, { width: 16 }, { width: 13 }, { width: 26 }];
+  const pctOf = (n, of) => (of ? n / of : null);
+  const BLUE = 'FF0D5C78';
+  let r = 1;
+  const title = (text, note) => {
+    if (r > 1) r += 1;
+    const c = ws.getCell(r, 1);
+    c.value = text;
+    c.font = { bold: true, size: 13, color: { argb: BLUE } };
+    r += 1;
+    if (note) {
+      ws.getCell(r, 1).value = note;
+      ws.getCell(r, 1).font = { italic: true, color: { argb: 'FF6B7280' } };
+      r += 1;
+    }
+  };
+  const header = (labels) => {
+    labels.forEach((l, i) => {
+      const c = ws.getCell(r, i + 1);
+      c.value = l;
+      c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BLUE } };
+      c.alignment = { vertical: 'middle', wrapText: true };
+    });
+    ws.getRow(r).height = 30;
+    r += 1;
+  };
+  const bars = (col, from, to, color = 'FF1F7A43') => {
+    if (to < from) return;
+    const ref = `${col}${from}:${col}${to}`;
+    ws.addConditionalFormatting({ ref, rules: [{ type: 'dataBar', minLength: 0, maxLength: 100, gradient: false, color: { argb: color },
+      cfvo: [{ type: 'num', value: 0 }, { type: 'num', value: 1 }] }] });
+  };
+  const percent = (cell) => { cell.numFmt = '0%'; };
+
+  ws.getCell(r, 1).value = `Statistics · ${cycle.name}`;
+  ws.getCell(r, 1).font = { bold: true, size: 16 };
+  r += 1;
+  ws.getCell(r, 1).value = `Based on the ${s.done} completed reviews out of ${s.total} in this file. Reviews still being written are not counted. `
+    + '"Meets the bar" = Above the Bar or A-Player: every rating at least the level expected for the person\'s own seniority, so groups can be compared fairly.';
+  ws.getCell(r, 1).font = { color: { argb: 'FF6B7280' } };
+  r += 1;
+  if (!s.done) return;
+
+  // Summary
+  title('Summary');
+  header(['', 'People', 'Share']);
+  for (const [label, n] of [['Completed reviews', s.done], ['Meet the bar', s.highlights.meet], ['A-Players', s.highlights.aPlayers]]) {
+    ws.getCell(r, 1).value = label;
+    ws.getCell(r, 2).value = n;
+    if (label !== 'Completed reviews') { ws.getCell(r, 3).value = pctOf(n, s.done); percent(ws.getCell(r, 3)); }
+    r += 1;
+  }
+
+  // Overall grades
+  title('Overall grades', 'From Values Concern (worst) to A-Player (best).');
+  header(['Grade', 'People', 'Share']);
+  const g0 = r;
+  for (const g of GRADES_WORST_FIRST) {
+    ws.getCell(r, 1).value = GRADES[g];
+    ws.getCell(r, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: GRADE_FILL[g] } };
+    ws.getCell(r, 2).value = s.dist[g];
+    ws.getCell(r, 3).value = pctOf(s.dist[g], s.done);
+    percent(ws.getCell(r, 3));
+    r += 1;
+  }
+  bars('C', g0, r - 1, 'FF2457A6');
+
+  // Per dimension
+  title('Meeting the bar, per dimension', 'Share of ratings at or above the expected level for the person\'s seniority.');
+  header(['Dimension', 'Ratings', 'At or above', 'Share at or above']);
+  const d0 = r;
+  for (const d of s.dims) {
+    ws.getCell(r, 1).value = d.label;
+    ws.getCell(r, 2).value = d.n;
+    ws.getCell(r, 3).value = d.atOrAbove;
+    ws.getCell(r, 4).value = pctOf(d.atOrAbove, d.n);
+    percent(ws.getCell(r, 4));
+    r += 1;
+  }
+  bars('D', d0, r - 1);
+
+  // By department / seniority / manager
+  const company = pctOf(s.highlights.meet, s.done);
+  const groupTable = (heading, note, key, sorter, withTone) => {
+    title(heading, note);
+    header([heading.replace('By ', '').replace(/^./, (c) => c.toUpperCase()), 'Completed', 'In the cycle', 'Meet the bar', 'vs company (points)',
+      ...GRADES_WORST_FIRST.map((g) => GRADES[g]), ...(withTone ? ['Compared with the company'] : [])]);
+    const groups = new Map();
+    for (const p of s.people) {
+      if (!groups.has(p[key])) groups.set(p[key], []);
+      groups.get(p[key]).push(p);
+    }
+    const list = [...groups].map(([name, people]) => {
+      const dist = Object.fromEntries(GRADES_WORST_FIRST.map((g) => [g, people.filter((p) => p.grade === g).length]));
+      return { name, people, dist, meet: pctOf(dist.A_PLAYER + dist.ABOVE_BAR, people.length) };
+    }).sort(sorter);
+    const t0 = r;
+    for (const g of list) {
+      const diff = Math.round((g.meet - company) * 100);
+      const cells = [g.name, g.people.length, s.totals[key][g.name] ?? g.people.length, g.meet, diff, ...GRADES_WORST_FIRST.map((x) => g.dist[x])];
+      if (withTone) cells.push(g.people.length < 2 ? 'Too few to tell' : diff > 15 ? 'Rates higher' : diff < -15 ? 'Rates lower' : 'In line');
+      cells.forEach((v, i) => { ws.getCell(r, i + 1).value = v; });
+      percent(ws.getCell(r, 4));
+      ws.getCell(r, 5).numFmt = '+0;-0;0';
+      ws.getCell(r, 5).font = { color: { argb: diff < 0 ? 'FFB42318' : diff > 0 ? 'FF1F7A43' : 'FF555555' } };
+      r += 1;
+    }
+    bars('D', t0, r - 1);
+  };
+  const byMeet = (a, b) => b.meet - a.meet || a.name.localeCompare(b.name);
+  groupTable('By department', `Company average: ${Math.round(company * 100)}% meet the bar.`, 'department', byMeet);
+  groupTable('By seniority', null, 'seniority', (a, b) => SENIORITY_ORDER.indexOf(a.name) - SENIORITY_ORDER.indexOf(b.name));
+  groupTable('By manager', 'For calibration: a team far above or below the company (more than 15 points) may be rated more generously or more strictly.', 'manager', byMeet, true);
 }
 
 export function exportFileName(cycle) {
