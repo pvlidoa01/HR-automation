@@ -17,7 +17,7 @@ import { getNotifications, markAllRead, markRead } from './notifications.js';
 import { kickEmailsNow } from './notify.js';
 import { levelLabel, SENIORITIES } from './shared/framework.js';
 import { gradeLabel } from './shared/scoring.js';
-import { gradeScaleInner } from './shared/grade-scale.js';
+import { gradeScaleInner, GRADE_ICONS } from './shared/grade-scale.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // The company logo in the top bar, if one has been added to public/img (otherwise the text "R3").
@@ -71,6 +71,7 @@ export function createApp() {
     res.locals.gradeLabel = gradeLabel;
     res.locals.brandLogo = LOGO ? `/static/img/${LOGO}` : null;
     res.locals.gradeScaleInner = gradeScaleInner;
+    res.locals.GRADE_ICONS = GRADE_ICONS;
     res.locals.SENIORITIES = SENIORITIES;
     res.locals.path = req.path;
     res.locals.fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: config.timeZone }) : '');

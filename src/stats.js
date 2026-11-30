@@ -23,7 +23,11 @@ function group(rows, done, keyOf) {
     const gap = reviewGap(r);
     if (gap != null) g.gaps.push(gap);
   }
-  return [...map.values()].map((g) => ({ ...g, gap: mean(g.gaps) }));
+  return [...map.values()].map((g) => ({
+    ...g,
+    gap: mean(g.gaps),
+    meet: g.dist.A_PLAYER + g.dist.ABOVE_BAR, // at or above the bar overall
+  }));
 }
 
 /**
@@ -48,19 +52,30 @@ export function cycleStats(rows, viewerId) {
       rating: mean(xs.map((x) => x.rating)),
       gap: mean(xs.map((x) => x.diff)),
       below: xs.filter((x) => x.diff < 0).length,
+      atOrAbove: xs.filter((x) => x.diff >= 0).length,
       n: xs.length,
     };
   });
-  const ranked = dims.filter((d) => d.gap != null).sort((a, b) => b.gap - a.gap);
+  // Ranked by the share of ratings at or above the bar.
+  const share = (d) => (d.n ? d.atOrAbove / d.n : null);
+  const ranked = dims.filter((d) => d.n).sort((a, b) => share(b) - share(a) || b.gap - a.gap);
   const belowSomewhere = done.filter((r) => Object.values(r.grades.areas).includes('UNDERPERFORMER') || Object.values(r.grades.areas).includes('VALUES_CONCERN')).length;
 
-  const byManager = group(all, done, (r) => r.reviewer_name).filter((g) => g.done);
+  // Calibration: how each manager's ratings compare with everyone else's (average distance from
+  // the bar, compared with the company's). Only said when the manager has at least 2 completed.
+  const companyGap = mean(done.map(reviewGap).filter((x) => x != null));
+  const byManager = group(all, done, (r) => r.reviewer_name).filter((g) => g.done).map((g) => {
+    const d = g.gap == null || companyGap == null ? null : g.gap - companyGap;
+    const tone = g.done < 2 || d == null ? 'few' : d > 0.3 ? 'higher' : d < -0.3 ? 'lower' : 'inline';
+    return { ...g, tone };
+  });
   return {
     total: all.length,
     done: done.length,
     dist,
     highlights: {
       aPlayers: dist.A_PLAYER,
+      meet: dist.A_PLAYER + dist.ABOVE_BAR,
       belowSomewhere,
       strongest: ranked[0] || null,
       weakest: ranked.length > 1 ? ranked[ranked.length - 1] : null,
