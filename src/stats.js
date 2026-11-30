@@ -33,8 +33,9 @@ function group(rows, done, keyOf) {
 /**
  * @param {Array} rows review rows of one cycle (from listReviews, with grades and stage)
  * @param {number} viewerId
+ * @param {object} talentBar the cycle's expected level per seniority and dimension
  */
-export function cycleStats(rows, viewerId) {
+export function cycleStats(rows, viewerId, talentBar = {}) {
   const all = rows.filter((r) => r.employee_id !== viewerId);
   const done = all.filter((r) => ['closed', 'released'].includes(r.stage) && r.grades.overall);
   const dist = emptyDist();
@@ -80,7 +81,20 @@ export function cycleStats(rows, viewerId) {
       return [xs.filter((x) => x.diff >= 0).length, xs.length];
     }),
   }));
+  // Can each seniority reach A-Player at all? An area needs all three ratings at least one level
+  // above the expected one (impossible where 5 is expected); A-Player needs two such areas.
+  const bar = talentBar || {};
+  const AREAS = { culture: ['radical_transparency', 'impact', 'ownership'], deliverables: ['complexity', 'quality', 'speed'], skills: ['skill1', 'skill2', 'skill3'] };
+  const aPlayerReach = {};
+  for (const [sen, exp] of Object.entries(bar)) {
+    const fivesNeeded = Object.values(AREAS)
+      .map((keys) => (keys.some((k) => exp[k] >= 5) ? Infinity : keys.filter((k) => exp[k] + 1 >= 5).length))
+      .sort((a, b) => a - b);
+    const best = fivesNeeded[0] + fivesNeeded[1];
+    aPlayerReach[sen] = best === Infinity ? 'never' : best >= 3 ? 'hard' : 'yes';
+  }
   const result = {
+    aPlayerReach,
     people,
     dimLabels: dimGroups.map((d) => d.label),
     totals: {

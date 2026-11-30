@@ -137,3 +137,14 @@ test('typed deadlines: day first, several spellings, bad dates refused', () => {
   assert.equal(parseTypedDate('soon'), null);
   assert.equal(parseTypedDate(''), null);
 });
+
+test('statistics know where A-Player is out of reach (expected level already 5)', async () => {
+  const { cycleStats } = await import('../src/stats.js');
+  const { TALENT_BAR } = await import('../src/shared/framework.js');
+  const reach = cycleStats([], 0, TALENT_BAR).aPlayerReach;
+  assert.equal(reach.Junior, 'yes');
+  assert.equal(reach.Senior, 'yes');
+  assert.equal(reach.Lead, 'hard');
+  assert.equal(reach.Head, 'never');
+  assert.equal(reach.VP, 'never');
+});

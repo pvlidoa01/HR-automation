@@ -132,7 +132,7 @@ export function homeRoutes() {
       title: `${summary.cycle.name} · Dashboard`,
       allCycles,
       counts,
-      stats: cycleStats(rows, req.user.id),
+      stats: cycleStats(rows, req.user.id, summary.cycle.talent_bar),
       requestsCount: rows.filter((r) => r.open_request_id).length,
       newCount: rows.filter((r) => r.newActivity).length,
       managerOptions: options('reviewer_name'),
