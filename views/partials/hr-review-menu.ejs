@@ -28,7 +28,7 @@
             </details>
           <% } %>
         
-          <% if (r.status === 'closed' && !r.open_request_id) { %>
+          <% if (r.status === 'closed' && !r.open_request_id && !locals.compact) { %>
             <button type="button" class="release-btn" data-release="<%= r.id %>" data-name="<%= r.employee_name %>" data-back="cycle" data-view="<%= view %>">Release</button>
           <% } %>
 <% } %>

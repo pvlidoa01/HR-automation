@@ -75,7 +75,7 @@
   </div>
   <% if (isHrUser && isOpen) { %>
     <div class="release-bar">
-      <span class="small muted">🔓 <strong>Release to employees</strong> one review at a time, when it is completed: <strong>Release</strong> next to it in the table.
+      <span class="small muted">🔓 <strong>Release to employees</strong> one review at a time, when it is completed: move the mouse over it in the table and click <strong>Release review</strong>.
         The employee then sees it and gets an email. A released review is final.</span>
     </div>
   <% } %>
@@ -109,7 +109,7 @@
 <div id="live-main" data-live>
 <% if (view === 'reviews') { %>
   <div class="card table-wrap" style="padding:0">
-    <table class="dash-table release-<%= locals.releaseVariant || 'v1' %>">
+    <table class="dash-table">
       <thead><tr><th>Employee</th><th>Manager</th><th>Second level</th><th>Status</th><th>Overall</th><th>Last change</th><th></th></tr></thead>
       <tbody>
         <% rows.forEach(r => { const a = r.access || {}; %>
@@ -121,7 +121,6 @@
             <td><%= r.confirmerName || '—' %></td>
             <td class="status-cell">
               <span class="badge status-<%= r.stage %>"><%= STATUS_LABELS[r.stage] %></span>
-              <% if (canRelease) { %><button type="button" class="release-morph" data-release="<%= r.id %>" data-name="<%= r.employee_name %>" data-back="cycle" data-view="reviews">Release <span aria-hidden="true">→</span></button><% } %>
               <% if (r.open_request_id) { %><br><span class="badge status-draft">Reopen requested</span><% } %>
               <% if (r.released_at) { %><br><span class="muted small"><%= r.employee_read_at ? 'Read ' + fmtDate(r.employee_read_at) : 'Not read yet' %></span><% } %>
             </td>
