@@ -10,12 +10,12 @@ import { parseRoster, validateRoster } from '../roster.js';
 import { buildTemplate } from '../template.js';
 import { listReviews, STATUS_LABELS } from '../reviews.js';
 import {
-  saveRoster, initiateCycle, releaseCycle, addReview, reassignReviewer,
+  saveRoster, initiateCycle, releaseReview, addReview, reassignReviewer,
   removeReview, reopenReview, cycleSummary, decideChange,
 } from '../cycles.js';
 import {
   EMAIL_KINDS, getEmailSettings, saveEmailSettings, emailSendingEnabled,
-  notifyInitiated, notifyReleased, notifyReopened, notifyChangeDecided, safely, resendFailed,
+  notifyInitiated, notifyReviewReleased, notifyReopened, notifyChangeDecided, safely, resendFailed,
 } from '../notify.js';
 import { config } from '../config.js';
 import { buildTree } from '../org.js';
@@ -137,7 +137,8 @@ export function hrRoutes() {
     const lastSync = await getLastSync();
     const cycles = await many(
       `SELECT c.*, (SELECT count(*)::int FROM reviews r WHERE r.cycle_id = c.id) AS people,
-              (SELECT count(*)::int FROM reviews r WHERE r.cycle_id = c.id AND r.status = 'closed') AS closed
+              (SELECT count(*)::int FROM reviews r WHERE r.cycle_id = c.id AND r.status = 'closed') AS closed,
+              (SELECT count(*)::int FROM reviews r WHERE r.cycle_id = c.id AND r.released_at IS NOT NULL) AS released
          FROM cycles c ORDER BY c.created_at DESC`,
     );
     const requests = (await one("SELECT count(*)::int AS n FROM change_requests WHERE status = 'open'")).n;
@@ -244,18 +245,6 @@ export function hrRoutes() {
     res.redirect('/hr');
   });
 
-  router.post('/cycles/:id/release', async (req, res) => {
-    const cycleId = Number(req.params.id);
-    if (req.body.confirm !== 'yes') {
-      flash(req, 'error', 'Tick the box to confirm the release.');
-      return res.redirect(`/cycles/${cycleId}`);
-    }
-    const result = await releaseCycle(cycleId);
-    if (result.ok) await safely(notifyReleased(cycleId));
-    flash(req, result.ok ? 'success' : 'error', result.ok ? 'Released. Employees can now see their reviews.' : result.error);
-    res.redirect(`/cycles/${cycleId}`);
-  });
-
   // Late joiner while the cycle is open.
   router.post('/cycles/:id/add', async (req, res) => {
     const cycleId = Number(req.params.id);
@@ -314,6 +303,23 @@ export function hrRoutes() {
     const result = await reopenReview(id, req.user.id);
     if (result.ok) await safely(notifyReopened(id));
     flash(req, result.ok ? 'success' : 'error', result.ok ? 'Reopened. The manager and their manager can edit it again; it goes through both steps again.' : result.error);
+    const view = ['tree', 'managers'].includes(req.body.view) ? `?view=${req.body.view}` : '';
+    res.redirect(req.body.back === 'cycle' && result.cycleId ? `/cycles/${result.cycleId}${view}` : `/reviews/${id}`);
+  });
+
+  // Release one completed review to the employee (final). The confirmation step is in the page.
+  router.post('/reviews/:id/release', async (req, res) => {
+    const id = Number(req.params.id);
+    if (req.body.confirm !== 'yes') {
+      flash(req, 'error', 'Confirm the release first.');
+      return res.redirect(`/reviews/${id}`);
+    }
+    const result = await releaseReview(id, req.user.id);
+    if (result.ok) await safely(notifyReviewReleased(id));
+    const who = result.ok ? (await one('SELECT e.name FROM reviews r JOIN users e ON e.id = r.employee_id WHERE r.id = $1', [id]))?.name : null;
+    flash(req, result.ok ? 'success' : 'error', result.ok
+      ? `Released. ${who} can now read their review and has been told by email.${result.cycleReleased ? ' That was the last one: every review in this cycle is now released.' : ''}`
+      : result.error);
     const view = ['tree', 'managers'].includes(req.body.view) ? `?view=${req.body.view}` : '';
     res.redirect(req.body.back === 'cycle' && result.cycleId ? `/cycles/${result.cycleId}${view}` : `/reviews/${id}`);
   });

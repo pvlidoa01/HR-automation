@@ -19,8 +19,7 @@
   <div>
     <p class="muted small" style="margin:0"><%= r.cycle_name %> · <%= access.isEmployee ? 'Your review' : 'Performance review' %></p>
     <h1><%= r.employee_name %></h1>
-    <span class="badge status-<%= r.status %>"><%= STATUS_LABELS[r.status] %></span>
-    <% if (r.cycle_status === 'released') { %><span class="badge cycle-released">Released</span><% } %>
+    <span class="badge status-<%= r.stage %>"><%= STATUS_LABELS[r.stage] %></span>
   </div>
   <div class="btn-row">
     <% if (access.role === 'reviewer' || access.role === 'confirmer') { %><a class="btn" href="<%= locals.nav && nav.dashboard ? '/team' : '/' %>"><%= locals.nav && nav.dashboard ? 'Back to my team' : 'Back to Home' %></a><% } %>
@@ -34,13 +33,16 @@
 <% if (hrEditingOthers && edit) { %>
   <div class="notice info">You are editing as <%= editorLabel %>. Every change is logged and visible to <%= r.reviewer_name %><%= confirmerName ? ` and ${confirmerName}` : '' %><%= access.role === 'ceo' ? '. Your changes are optional: they don\'t change the steps or whether the review is complete' : '' %>.</div>
 <% } %>
-<% if (access.role === 'reviewer' && !edit && r.cycle_status === 'open') { %>
+<% if (r.released_at && !access.isEmployee) { %>
+  <div class="notice info">Released to <%= r.employee_name %> <%= fmtDateTime(r.released_at) %>. It is final and can no longer be changed.</div>
+<% } %>
+<% if (access.role === 'reviewer' && !edit && r.cycle_status === 'open' && !r.released_at) { %>
   <div class="notice info">
     <% if (r.status === 'submitted') { %>You submitted it <%= fmtDateTime(r.submitted_at) %>. <%= confirmerName %> now confirms it or adjusts it.<% } else { %>Completed <%= fmtDateTime(r.closed_at) %>.<% } %>
     You always see the latest version here; any change made after your submit is listed under <a href="#activity">Discussion and changes</a>, where you can comment on it. To change something yourself, ask HR to reopen it.
   </div>
 <% } %>
-<% if (access.role === 'confirmer' && r.cycle_status === 'open') { %>
+<% if (access.role === 'confirmer' && r.cycle_status === 'open' && !r.released_at) { %>
   <div class="notice info">
     <% if (r.status === 'submitted') { %><%= r.reviewer_name %> submitted this review <%= fmtDateTime(r.submitted_at) %>. Read it, adjust it if needed, then confirm it: it becomes final once you confirm. Your changes are logged and visible to <%= r.reviewer_name %>.
     <% } else if (r.status === 'draft') { %>HR has reopened this review. You and <%= r.reviewer_name %> can both edit it; <%= r.reviewer_name %> submits it again, then you confirm it.
@@ -183,7 +185,22 @@
       </form>
     <% } %>
 
-    <% if (access.role === 'hr' && ['submitted', 'closed'].includes(r.status) && r.cycle_status === 'open') { %>
+    <% if (access.role === 'hr' && r.status === 'closed' && !r.released_at && r.cycle_status === 'open' && !openRequest) { %>
+      <h2>Release to <%= r.employee_name %></h2>
+      <div class="card">
+        <p>When calibration of this review is done, release it: <%= r.employee_name.split(' ')[0] %> can then read it (without the HR action points) and gets an email.</p>
+        <details class="release-confirm">
+          <summary class="btn primary">Release review</summary>
+          <form method="post" action="/hr/reviews/<%= r.id %>/release">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="confirm" value="yes">
+            <p><strong>Are you sure?</strong> This can't be undone: once released, nobody can edit or reopen this review.</p>
+            <div class="btn-row"><button class="btn primary" type="submit">Yes, release it</button></div>
+          </form>
+        </details>
+      </div>
+    <% } %>
+    <% if (access.role === 'hr' && ['submitted', 'closed'].includes(r.status) && r.cycle_status === 'open' && !r.released_at) { %>
       <form method="post" action="/hr/reviews/<%= r.id %>/reopen" style="margin-top:12px">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button class="btn" type="submit">Reopen for <%= r.reviewer_name %><%= confirmerName ? ` and ${confirmerName}` : '' %></button>
@@ -219,7 +236,7 @@
           </div>
         </form>
       </div>
-    <% } else if (r.cycle_status === 'released') { %>
+    <% } else if (r.released_at) { %>
       <h2>Employee response</h2>
       <div class="card">
         <% if (r.employee_read_at) { %>

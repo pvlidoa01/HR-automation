@@ -74,17 +74,30 @@ export async function initiateCycle(cycleId) {
   });
 }
 
-export async function releaseCycle(cycleId) {
+/**
+ * HR releases one completed review to the employee (Daria, 30 Nov: each review on its own, when
+ * it is ready, instead of the whole cycle at once). Final: the review can't be edited, reopened
+ * or removed afterwards. When the last review of the cycle is released, the cycle is released too.
+ * Returns { ok, cycleId, cycleReleased } or { ok: false, error }.
+ */
+export async function releaseReview(reviewId, actorId) {
   return tx(async (client) => {
-    const c = (await client.query('SELECT status FROM cycles WHERE id = $1 FOR UPDATE', [cycleId])).rows[0];
-    if (!c || c.status !== 'open') return { ok: false, error: 'Only an open cycle can be released.' };
-    const pending = (await client.query(
-      "SELECT count(*)::int AS n FROM reviews WHERE cycle_id = $1 AND status <> 'closed'",
-      [cycleId],
-    )).rows[0].n;
-    if (pending) return { ok: false, error: `${pending} review(s) are not completed yet. All reviews must be completed before release.` };
-    await client.query("UPDATE cycles SET status = 'released', released_at = now() WHERE id = $1", [cycleId]);
-    return { ok: true };
+    const r = (await client.query(
+      `SELECT r.status, r.released_at, r.cycle_id, c.status AS cycle_status
+         FROM reviews r JOIN cycles c ON c.id = r.cycle_id WHERE r.id = $1 FOR UPDATE OF r`,
+      [reviewId],
+    )).rows[0];
+    if (!r) return { ok: false, error: 'This review no longer exists.' };
+    if (r.released_at) return { ok: false, error: 'This review has already been released.', cycleId: r.cycle_id };
+    if (r.cycle_status !== 'open') return { ok: false, error: 'Only reviews in an open cycle can be released.', cycleId: r.cycle_id };
+    if (r.status !== 'closed') return { ok: false, error: 'Only completed reviews can be released.', cycleId: r.cycle_id };
+    const request = (await client.query("SELECT 1 FROM change_requests WHERE review_id = $1 AND status = 'open'", [reviewId])).rows[0];
+    if (request) return { ok: false, error: 'There is an open request to reopen this review. Decide on it first (HR admin → Requests).', cycleId: r.cycle_id };
+    await client.query('UPDATE reviews SET released_at = now(), released_by = $2 WHERE id = $1', [reviewId, actorId]);
+    await log(client, reviewId, actorId, 'Released to the employee', null, null);
+    const left = (await client.query('SELECT count(*)::int AS n FROM reviews WHERE cycle_id = $1 AND released_at IS NULL', [r.cycle_id])).rows[0].n;
+    if (!left) await client.query("UPDATE cycles SET status = 'released', released_at = now() WHERE id = $1", [r.cycle_id]);
+    return { ok: true, cycleId: r.cycle_id, cycleReleased: !left };
   });
 }
 
@@ -134,7 +147,7 @@ export async function reassignReviewer(reviewId, email, name, actorId) {
       [reviewId],
     )).rows[0];
     if (!r) return { ok: false, error: 'This review no longer exists.' };
-    if (r.cycle_status === 'released') return { ok: false, error: 'This review can no longer be changed.', cycleId: r.cycle_id };
+    if (r.cycle_status === 'released' || r.released_at) return { ok: false, error: 'This review has been released and can no longer be changed.', cycleId: r.cycle_id };
     if (['submitted', 'closed'].includes(r.status)) return { ok: false, error: 'This review is already submitted. Reopen it first.', cycleId: r.cycle_id };
     if (email === r.employee_email) return { ok: false, error: 'An employee cannot be their own manager.', cycleId: r.cycle_id };
     const newId = await upsertUser(client, email, name);
@@ -153,11 +166,11 @@ export async function reassignReviewer(reviewId, email, name, actorId) {
 export async function removeReview(reviewId) {
   return tx(async (client) => {
     const r = (await client.query(
-      'SELECT r.status, r.cycle_id, c.status AS cycle_status FROM reviews r JOIN cycles c ON c.id = r.cycle_id WHERE r.id = $1 FOR UPDATE OF r',
+      'SELECT r.status, r.released_at, r.cycle_id, c.status AS cycle_status FROM reviews r JOIN cycles c ON c.id = r.cycle_id WHERE r.id = $1 FOR UPDATE OF r',
       [reviewId],
     )).rows[0];
     if (!r) return { ok: false, error: 'This review no longer exists.' };
-    if (r.cycle_status === 'released') return { ok: false, error: 'This review can no longer be removed.', cycleId: r.cycle_id };
+    if (r.cycle_status === 'released' || r.released_at) return { ok: false, error: 'This review has been released and can no longer be removed.', cycleId: r.cycle_id };
     if (['submitted', 'closed'].includes(r.status)) return { ok: false, error: 'Submitted reviews cannot be removed. Reopen it first.', cycleId: r.cycle_id };
     const manages = (await client.query('SELECT 1 FROM reviews WHERE cycle_id = $1 AND reviewer_id = (SELECT employee_id FROM reviews WHERE id = $2) LIMIT 1', [r.cycle_id, reviewId])).rows[0];
     if (manages) return { ok: false, error: 'This person manages others in this cycle. Change their reports\' manager first.', cycleId: r.cycle_id };
@@ -173,9 +186,10 @@ export async function removeReview(reviewId) {
 export async function reopenReview(reviewId, actorId, client = null) {
   const run = async (c) => {
     const r = (await c.query(
-      'SELECT r.status, r.cycle_id, c.status AS cycle_status FROM reviews r JOIN cycles c ON c.id = r.cycle_id WHERE r.id = $1 FOR UPDATE OF r',
+      'SELECT r.status, r.released_at, r.cycle_id, c.status AS cycle_status FROM reviews r JOIN cycles c ON c.id = r.cycle_id WHERE r.id = $1 FOR UPDATE OF r',
       [reviewId],
     )).rows[0];
+    if (r?.released_at) return { ok: false, error: 'This review has been released to the employee and can no longer be reopened.', cycleId: r.cycle_id };
     if (!r || r.cycle_status !== 'open' || !['submitted', 'closed'].includes(r.status)) {
       return { ok: false, error: 'Only submitted or completed reviews in an open cycle can be reopened.', cycleId: r?.cycle_id };
     }
@@ -193,7 +207,8 @@ export async function reopenReview(reviewId, actorId, client = null) {
 /** A manager (or second level) asks HR to reopen a review. Access is checked by the caller. */
 export async function requestChange(reviewId, userId, reason) {
   return tx(async (client) => {
-    const r = (await client.query('SELECT status FROM reviews WHERE id = $1 FOR UPDATE', [reviewId])).rows[0];
+    const r = (await client.query('SELECT status, released_at FROM reviews WHERE id = $1 FOR UPDATE', [reviewId])).rows[0];
+    if (r?.released_at) return { ok: false, error: 'This review has been released and can no longer be reopened.' };
     if (!r || !['submitted', 'closed'].includes(r.status)) return { ok: false, error: 'Only submitted reviews can be reopened.' };
     const open = (await client.query("SELECT 1 FROM change_requests WHERE review_id = $1 AND status = 'open'", [reviewId])).rows[0];
     if (open) return { ok: false, error: 'A request to reopen this review is already waiting for HR.' };

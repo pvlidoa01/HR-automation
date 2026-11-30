@@ -48,6 +48,8 @@ function describe(ev, isHr) {
       return { ...base, before: 'reopened', after: "'s review", href: review };
     case 'Reviewer':
       return { ...base, before: 'changed the manager of', after: "'s review", href: `${review}#change-${ev.id}` };
+    case 'Released to the employee':
+      return { ...base, before: 'released', after: "'s review to them", href: review };
     case 'Added to the cycle by HR':
       return { ...base, before: 'added', after: ' to the cycle', href: review };
     default:
@@ -56,7 +58,7 @@ function describe(ev, isHr) {
 }
 
 const STEP_FIELDS = new Set(['Submitted by the manager', 'Submitted (final)', 'Confirmed (final)', 'Asked HR to reopen',
-  'Request to reopen declined', 'Reopened by HR', 'Reviewer', 'Added to the cycle by HR']);
+  'Request to reopen declined', 'Reopened by HR', 'Reviewer', 'Added to the cycle by HR', 'Released to the employee']);
 
 /** Items for the bell. HR and the CEO see every review in open cycles, except their own. */
 export async function getNotifications(user, { isHr }) {

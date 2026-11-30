@@ -12,7 +12,7 @@ export const EMAIL_KINDS = {
   change_decided: 'HR approves or declines a request: the person who asked is told',
   review_reopened: 'HR reopens a review: its manager (and second level, if any) are told',
   cycle_initiated: 'HR initiates a cycle: every manager gets their list of reviews and the deadline',
-  cycle_released: 'HR releases a cycle: every employee is told their review is available',
+  cycle_released: 'HR releases a review: the employee is told it is available',
 };
 
 export async function getEmailSettings() {
@@ -280,17 +280,18 @@ export async function notifyInitiated(cycleId) {
   }
 }
 
-export async function notifyReleased(cycleId) {
-  const cycle = await one('SELECT name FROM cycles WHERE id = $1', [cycleId]);
-  const employees = await many(
-    'SELECT r.id, e.email, e.name FROM reviews r JOIN users e ON e.id = r.employee_id WHERE r.cycle_id = $1 ORDER BY e.name',
-    [cycleId],
+/** HR released one review: the employee is told it is available. */
+export async function notifyReviewReleased(reviewId) {
+  const r = await one(
+    `SELECT r.id, e.email, e.name, c.name AS cycle_name
+       FROM reviews r JOIN users e ON e.id = r.employee_id JOIN cycles c ON c.id = r.cycle_id WHERE r.id = $1`,
+    [reviewId],
   );
-  for (const e of employees) {
-    await queueEmail('cycle_released', e,
-      `Your performance review is available (${cycle.name})`,
-      `Your review for ${cycle.name} is now available. Please read it and mark it as read; you can also leave a comment.\n\n${link(`/reviews/${e.id}`)}`);
-  }
+  if (!r) return;
+  await queueEmail('cycle_released', r,
+    `Your performance review is available (${r.cycle_name})`,
+    `Your review for ${r.cycle_name} is now available. Please read it and mark it as read. `
+    + `If you have questions about it, HR is happy to go through it with you.\n\n${link(`/reviews/${r.id}`)}`);
 }
 
 /** Runs a notification without letting an email problem break the page. */

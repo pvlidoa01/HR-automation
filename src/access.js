@@ -16,7 +16,8 @@
 //   - Nobody else above sees the review: each head's branch is independent.
 //   - After a submit, the reviewer (and after closing, the second level) can only ask HR to reopen.
 //   - A new manager can read their report's reviews from earlier, released cycles (no HR points).
-//   - Employee: only their own review, and only after the cycle is released.
+//   - Employee: only their own review, and only after HR has released it (each review on its own).
+//   - A released review is final: nobody can edit, comment on, reopen or remove it.
 //     Never the HR action points or the change log.
 import { one } from './db.js';
 
@@ -50,8 +51,9 @@ function submitStep(user, review, facts) {
  */
 export function reviewAccess(user, review, cycle, facts = {}) {
   if (!user || !review || !cycle) return NONE;
-  const open = cycle.status === 'open';
-  const released = cycle.status === 'released';
+  // HR releases each review on its own; a review released to the employee is final.
+  const released = !!review.released_at || cycle.status === 'released';
+  const open = cycle.status === 'open' && !released;
   const started = cycle.status !== 'setup';
   const seenBySecond = !!review.first_submitted_at;
 
@@ -162,7 +164,7 @@ export async function loadReviewWithAccess(user, reviewId) {
 
 /** Rechecks edit rights inside a save transaction, on freshly locked rows. */
 export function canEditNow(role, review, cycleStatus) {
-  if (cycleStatus !== 'open') return false;
+  if (cycleStatus !== 'open' || review.released_at) return false;
   if (role === 'hr' || role === 'ceo') return true;
   if (role === 'reviewer') return REVIEWER_EDITABLE.includes(review.status);
   if (role === 'confirmer') return !!review.first_submitted_at && (review.status === 'submitted' || review.status === 'draft');

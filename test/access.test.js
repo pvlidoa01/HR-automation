@@ -278,28 +278,50 @@ if (!dbUrl) {
     assert.match((await mA.get(`/reviews/${ids.r1}`)).text, /Quality: rating/);
   });
 
-  test('release needs every review completed; then employees see theirs without HR points', async () => {
+  test('HR releases each completed review on its own; the employee then sees it without HR points', async () => {
     const hr = await as('hr');
-    await hr.post(`/hr/cycles/${ids.c1}/release`).type('form').send({ _csrf: hr.csrf, confirm: 'yes' });
-    assert.equal((await pool.query('SELECT status FROM cycles WHERE id = $1', [ids.c1])).rows[0].status, 'open');
+    const release = (agent, id, confirm = 'yes') => agent.post(`/hr/reviews/${id}/release`).type('form').send({ _csrf: agent.csrf, confirm });
+    const isReleased = async (id) => !!(await pool.query('SELECT released_at FROM reviews WHERE id = $1', [id])).rows[0].released_at;
+    const cycleStatus = async () => (await pool.query('SELECT status FROM cycles WHERE id = $1', [ids.c1])).rows[0].status;
+
+    const emp1 = await as('emp1');
+    assert.equal((await emp1.get(`/reviews/${ids.r1}`)).status, 404, 'not visible before its release');
+    const notDone = await reviewId(ids.c1, 'emp2');
+    await release(hr, notDone);
+    assert.equal(await isReleased(notDone), false, 'only completed reviews can be released');
+    await release(hr, ids.r1, '');
+    assert.equal(await isReleased(ids.r1), false, 'needs the confirmation');
+    assert.notEqual((await release(await as('mA'), ids.r1)).status, 302, 'only HR releases');
+    assert.equal(await isReleased(ids.r1), false);
+
+    // Released on its own, while the other reviews are still being written.
+    assert.equal((await release(hr, ids.r1)).status, 302);
+    assert.equal(await isReleased(ids.r1), true);
+    assert.equal(await cycleStatus(), 'open');
+    assert.equal((await emails('cycle_released')).length, 1, 'only that employee is told');
+    await hr.post(`/hr/reviews/${ids.r1}/reopen`).type('form').send({ _csrf: hr.csrf });
+    assert.equal(await status(ids.r1), 'closed', 'a released review cannot be reopened');
+    assert.match((await hr.get(`/cycles/${ids.c1}`)).text, /Release/);
 
     for (const [mgr, emp, second] of [['mA', 'emp2', 'headEng'], ['mB', 'emp3', 'headEng'], ['mC', 'emp4', 'headOps'], ['headEng', 'mB'], ['headOps', 'mC']]) {
       const id = await reviewId(ids.c1, emp);
       const r = await postReview(await as(mgr), id, { action: 'submit', ...allRatings(3), hr_action_points: 'SECRET-SALARY-NOTE' });
       assert.equal(r.status, 302);
       if (second) {
-        await hr.post(`/hr/cycles/${ids.c1}/release`).type('form').send({ _csrf: hr.csrf, confirm: 'yes' });
-        assert.equal((await pool.query('SELECT status FROM cycles WHERE id = $1', [ids.c1])).rows[0].status, 'open', 'not before confirmation');
+        await release(hr, id);
+        assert.equal(await isReleased(id), false, 'not before confirmation');
         assert.equal((await postReview(await as(second), id, { action: 'submit', ...allRatings(3), hr_action_points: 'SECRET-SALARY-NOTE' })).status, 302);
       }
       assert.equal(await status(id), 'closed');
     }
-    await hr.post(`/hr/cycles/${ids.c1}/release`).type('form').send({ _csrf: hr.csrf, confirm: 'yes' });
-    assert.equal((await pool.query('SELECT status FROM cycles WHERE id = $1', [ids.c1])).rows[0].status, 'released');
-    assert.equal((await emails('cycle_released')).length, 7, 'every employee told');
+    const left = (await pool.query('SELECT id FROM reviews WHERE cycle_id = $1 AND released_at IS NULL ORDER BY id', [ids.c1])).rows;
+    for (const [i, { id }] of left.entries()) {
+      await release(hr, id);
+      assert.equal(await cycleStatus(), i === left.length - 1 ? 'released' : 'open', 'the cycle is released with its last review');
+    }
+    assert.equal((await emails('cycle_released')).length, 7, 'every employee told, once');
     assert.ok((await pool.query("SELECT 1 FROM email_outbox WHERE body LIKE '%SECRET-SALARY-NOTE%'")).rows.length === 0, 'emails never contain review content');
 
-    const emp1 = await as('emp1');
     const own = await emp1.get(`/reviews/${ids.r1}`);
     assert.equal(own.status, 200);
     assert.match(own.text, /Visible feedback text/);
@@ -517,14 +539,7 @@ if (!dbUrl) {
 
     // Released cycle: discussion is read-only and never shown to the employee.
     assert.equal((await postReview(headY, id, { action: 'submit', ...allRatings(3) })).status, 302);
-    await hr.post(`/hr/cycles/${c6}/release`).type('form').send({ _csrf: hr.csrf, confirm: 'yes' });
-    assert.equal((await pool.query('SELECT status FROM cycles WHERE id = $1', [c6])).rows[0].status, 'open', 'headY review by the CEO not done yet');
-    const rHead = await reviewId(c6, 'headY');
-    await postReview(ceo, rHead, { action: 'submit', ...allRatings(3) });
-    const rM = await reviewId(c6, 'mY');
-    await postReview(headY, rM, { action: 'submit', ...allRatings(3) });
-    await hr.post(`/hr/cycles/${c6}/release`).type('form').send({ _csrf: hr.csrf, confirm: 'yes' });
-    assert.equal((await pool.query('SELECT status FROM cycles WHERE id = $1', [c6])).rows[0].status, 'released');
+    assert.equal((await hr.post(`/hr/reviews/${id}/release`).type('form').send({ _csrf: hr.csrf, confirm: 'yes' })).status, 302);
     const after = await mY.get(`/reviews/${id}`);
     assert.match(after.text, /I disagree on Ownership/);
     assert.doesNotMatch(after.text, /name="body"/, 'no message box after release');

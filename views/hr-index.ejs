@@ -36,7 +36,7 @@
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <div class="notice error small">
                       <strong>Permanently deletes "<%= c.name %>"</strong> with all <%= c.people %> review<%= c.people === 1 ? '' : 's' %>, their ratings, comments and change history. Can't be undone. No email is sent, so tell the managers yourself.
-                      <% if (c.status === 'released') { %><br><strong>Already released:</strong> employees will lose access to their reviews.<% } %>
+                      <% if (c.released) { %><br><strong><%= c.released %> review<%= c.released === 1 ? '' : 's' %> already released:</strong> those employees will lose access to them.<% } %>
                     </div>
                     <label class="small" for="confirm-<%= c.id %>">Type the cycle name to confirm: <strong><%= c.name %></strong></label>
                     <input id="confirm-<%= c.id %>" type="text" name="confirmName" autocomplete="off" required>

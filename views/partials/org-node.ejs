@@ -34,7 +34,7 @@
         <% if (own) { %>
           <span class="muted small">Your own review</span>
         <% } else { %>
-          <span class="badge status-<%= r.status %>"><%= STATUS_LABELS[r.status] %></span>
+          <span class="badge status-<%= r.stage %>"><%= STATUS_LABELS[r.stage] %></span>
           <% if (r.status === 'submitted' && r.confirmerName) { %><span class="muted small">by <%= r.confirmerId === user.id ? 'you' : r.confirmerName %></span><% } %>
           <% if (r.open_request_id && mode === 'hr') { %><span class="badge status-draft">Reopen requested</span><% } %>
           <% if (r.newActivity && !noOpen && mode !== 'hr') { %><a class="badge new-activity" href="/reviews/<%= r.id %>#activity" title="Messages and changes by others since you last opened it"><%= r.newActivity %> new</a><% } %>

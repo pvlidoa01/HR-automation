@@ -1,4 +1,6 @@
-<%# HR actions on one review in a cycle: reopen it, or change its manager / remove it. Locals: r, csrfToken, view %>
+<%# HR actions on one review in a cycle: release it, reopen it, or change its manager / remove it.
+    A released review is final: no actions. Locals: r, csrfToken, view %>
+<% if (!r.released_at) { %>
           <% if (['submitted', 'closed'].includes(r.status)) { %>
             <details class="inline-menu">
               <summary class="small"><%= locals.compact ? 'More' : 'Reopen' %></summary>
@@ -26,3 +28,18 @@
             </details>
           <% } %>
         
+          <% if (r.status === 'closed' && !r.open_request_id) { %>
+            <details class="inline-menu release-menu">
+              <summary class="small">Release</summary>
+              <form method="post" action="/hr/reviews/<%= r.id %>/release">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="back" value="cycle">
+                <input type="hidden" name="view" value="<%= view %>">
+                <input type="hidden" name="confirm" value="yes">
+                <p class="small"><strong>Release <%= r.employee_name %>'s review?</strong> <%= r.employee_name.split(' ')[0] %> can then read it and gets an email.
+                  <strong>This can't be undone:</strong> nobody can edit or reopen it afterwards.</p>
+                <button class="btn primary small" type="submit">Yes, release it</button>
+              </form>
+            </details>
+          <% } %>
+<% } %>

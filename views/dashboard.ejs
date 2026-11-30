@@ -2,13 +2,15 @@
 <%
   const isOpen = cycle.status === 'open';
   const total = rows.length;
-  const pct = total ? Math.round(counts.closed / total * 100) : 0;
-  const readCount = rows.filter((r) => r.employee_read_at).length;
+  const done = counts.closed + counts.released;
+  const pct = total ? Math.round(done / total * 100) : 0;
+  const readCount = rows.filter((r) => r.released_at && r.employee_read_at).length;
   const cards = [
     { key: 'not_started', label: 'Not started', n: counts.not_started },
     { key: 'draft', label: 'In progress', n: counts.draft },
     { key: 'submitted', label: 'Waiting for confirmation', n: counts.submitted },
     { key: 'closed', label: 'Completed', n: counts.closed },
+    { key: 'released', label: 'Released', n: counts.released },
   ];
   const viewHref = (v) => `/cycles/${cycle.id}${v === 'reviews' ? '' : `?view=${v}`}`;
 %>
@@ -39,7 +41,8 @@
       not_started: ['Manager hasn\'t started', '#9aa3b2'],
       draft: ['Draft saved, not submitted', '#d9a21b'],
       submitted: ['With the second level', '#4f7bd9'],
-      closed: ['Final, ready for release', '#1f7a43'],
+      closed: ['Final, not released yet', '#1f7a43'],
+      released: ['The employee can read it', '#7b5cc4'],
     };
     const days = isOpen ? daysUntil(cycle.deadline) : null;
     const R = 40, CIRC = 2 * Math.PI * R;
@@ -48,15 +51,15 @@
     <div class="dash-kpi card">
       <svg class="dash-ring" viewBox="0 0 100 100" role="img" aria-label="<%= pct %>% completed">
         <circle cx="50" cy="50" r="<%= R %>" fill="none" stroke="#eef0f3" stroke-width="12"/>
-        <% if (counts.closed) { %><circle cx="50" cy="50" r="<%= R %>" fill="none" stroke="#1f7a43" stroke-width="12" stroke-linecap="round" stroke-dasharray="<%= (CIRC * counts.closed / total).toFixed(1) %> <%= CIRC.toFixed(1) %>" transform="rotate(-90 50 50)"/><% } %>
+        <% if (done) { %><circle cx="50" cy="50" r="<%= R %>" fill="none" stroke="#1f7a43" stroke-width="12" stroke-linecap="round" stroke-dasharray="<%= (CIRC * done / total).toFixed(1) %> <%= CIRC.toFixed(1) %>" transform="rotate(-90 50 50)"/><% } %>
         <text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="25" font-weight="300" letter-spacing="-0.5" fill="currentColor"><%= pct %>%</text>
       </svg>
       <div class="dash-kpi-rows">
-        <div class="dash-kpi-row"><span class="ico">📋</span><span><strong><%= counts.closed %> / <%= total %></strong> reviews completed</span></div>
+        <div class="dash-kpi-row"><span class="ico">📋</span><span><strong><%= done %> / <%= total %></strong> reviews completed</span></div>
         <% if (days !== null) { %>
           <div class="dash-kpi-row days<%= days < 0 ? ' late' : '' %>"><span class="ico">⏳</span><span><strong><%= days > 1 ? `${days} days left` : days === 1 ? '1 day left' : days === 0 ? 'Due today' : `${-days} day${days === -1 ? '' : 's'} past the deadline` %></strong></span></div>
         <% } %>
-        <% if (cycle.status === 'released') { %><div class="dash-kpi-row"><span class="ico">📬</span><span><strong><%= readCount %> / <%= total %></strong> read by employees</span></div><% } %>
+        <% if (counts.released) { %><div class="dash-kpi-row"><span class="ico">📬</span><span><strong><%= counts.released %></strong> released · <strong><%= readCount %></strong> read by the employee</span></div><% } %>
       </div>
     </div>
     <div class="dash-stages card">
@@ -72,17 +75,8 @@
   </div>
   <% if (isHrUser && isOpen) { %>
     <div class="release-bar">
-      <% if (counts.closed === total && total) { %>
-        <form method="post" action="/hr/cycles/<%= cycle.id %>/release">
-          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-          <strong>🔓 Every review is completed.</strong>
-          <label class="small" style="font-weight:400"><input type="checkbox" name="confirm" value="yes"> I have finished calibration</label>
-          <button class="btn primary small" type="submit">Release all reviews</button>
-          <span class="small muted">Everyone sees theirs at the same time. Can't be undone.</span>
-        </form>
-      <% } else { %>
-        <span class="small muted">🔒 <strong>Release to employees</strong> is possible once all reviews are completed (<%= total - counts.closed %> to go). You can still edit reviews after that, until you release.</span>
-      <% } %>
+      <span class="small muted">🔓 <strong>Release to employees</strong> one review at a time, when it is completed: <strong>Release</strong> next to it in the table.
+        The employee then sees it and gets an email. A released review is final.</span>
     </div>
   <% } %>
 </div>
@@ -120,14 +114,14 @@
       <tbody>
         <% rows.forEach(r => { const a = r.access || {}; %>
           <tr data-row data-q="<%= `${r.employee_name} ${r.position || ''}`.toLowerCase() %>" data-manager="<%= r.reviewer_name %>" data-dept="<%= r.department %>"
-              data-status="<%= r.status %>" data-request="<%= r.open_request_id ? 1 : 0 %>">
+              data-status="<%= r.stage %>" data-request="<%= r.open_request_id ? 1 : 0 %>">
             <td><strong><%= r.employee_name %></strong><br><span class="muted small"><%= r.position %> · <%= r.seniority %> · <%= r.department %></span></td>
             <td><%= r.reviewer_name %></td>
             <td><%= r.confirmerName || '—' %></td>
             <td>
-              <span class="badge status-<%= r.status %>"><%= STATUS_LABELS[r.status] %></span>
+              <span class="badge status-<%= r.stage %>"><%= STATUS_LABELS[r.stage] %></span>
               <% if (r.open_request_id) { %><br><span class="badge status-draft">Reopen requested</span><% } %>
-              <% if (cycle.status === 'released') { %><br><span class="muted small"><%= r.employee_read_at ? 'Read ' + fmtDate(r.employee_read_at) : 'Not read yet' %></span><% } %>
+              <% if (r.released_at) { %><br><span class="muted small"><%= r.employee_read_at ? 'Read ' + fmtDate(r.employee_read_at) : 'Not read yet' %></span><% } %>
             </td>
             <td><% if (r.isOwnHidden) { %><span class="muted small">Your own review</span><% } else { %><%- include('partials/grade', { code: r.grades.overall }) %><% } %></td>
             <td class="small muted nowrap"><%= r.status === 'not_started' ? '—' : fmtShort(r.updated_at) %></td>
@@ -147,7 +141,7 @@
   <p class="muted small">Click a manager to see their reviews.</p>
   <div class="card table-wrap" style="padding:0">
     <table>
-      <thead><tr><th>Manager</th><th>Reviews</th><th>Not started</th><th>In progress</th><th>Waiting for confirmation</th><th>Completed</th><th style="width:160px">Done</th></tr></thead>
+      <thead><tr><th>Manager</th><th>Reviews</th><th>Not started</th><th>In progress</th><th>Waiting for confirmation</th><th>Completed</th><th>Released</th><th style="width:160px">Done</th></tr></thead>
       <tbody>
         <% managers.forEach(m => { %>
           <tr>
@@ -157,7 +151,8 @@
             <td><%= m.draft || '' %></td>
             <td><%= m.submitted || '' %></td>
             <td><%= m.closed || '' %></td>
-            <td><div class="progress"><span style="width:<%= Math.round(m.closed / m.total * 100) %>%"></span></div></td>
+            <td><%= m.released || '' %></td>
+            <td><div class="progress"><span style="width:<%= Math.round((m.closed + m.released) / m.total * 100) %>%"></span></div></td>
           </tr>
         <% }) %>
       </tbody>

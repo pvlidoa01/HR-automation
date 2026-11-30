@@ -39,7 +39,7 @@ export function homeRoutes() {
   });
 
   router.get('/me', async (req, res) => {
-    const rows = await listReviews("r.employee_id = $1 AND c.status = 'released'", [req.user.id]);
+    const rows = await listReviews('r.employee_id = $1 AND r.released_at IS NOT NULL', [req.user.id]);
     res.render('me', { title: 'My reviews', rows });
   });
 
@@ -82,7 +82,7 @@ export function homeRoutes() {
          FROM reviews cur
          JOIN cycles cc ON cc.id = cur.cycle_id AND cc.status <> 'setup'
          JOIN reviews old ON old.employee_id = cur.employee_id AND old.cycle_id < cur.cycle_id
-         JOIN cycles oc ON oc.id = old.cycle_id AND oc.status = 'released'
+         JOIN cycles oc ON oc.id = old.cycle_id AND old.released_at IS NOT NULL
          JOIN users e ON e.id = old.employee_id
         WHERE cur.reviewer_id = $1 AND old.reviewer_id <> $1
         ORDER BY e.name, oc.created_at DESC`,
@@ -105,16 +105,16 @@ export function homeRoutes() {
     }
     const rows = await listReviews('r.cycle_id = $1', [summary.cycle.id]);
     for (const r of rows) {
-      // Your own review stays hidden until release, even for HR and the CEO.
-      r.isOwnHidden = r.employee_id === req.user.id && summary.cycle.status !== 'released';
+      // Your own review stays hidden until it is released, even for HR and the CEO.
+      r.isOwnHidden = r.employee_id === req.user.id && !r.released_at;
       if (r.isOwnHidden) r.grades = { overall: undefined };
     }
     const managers = new Map();
     for (const r of rows) {
-      if (!managers.has(r.reviewer_id)) managers.set(r.reviewer_id, { name: r.reviewer_name, email: r.reviewer_email, total: 0, not_started: 0, draft: 0, submitted: 0, closed: 0 });
+      if (!managers.has(r.reviewer_id)) managers.set(r.reviewer_id, { name: r.reviewer_name, email: r.reviewer_email, total: 0, not_started: 0, draft: 0, submitted: 0, closed: 0, released: 0 });
       const m = managers.get(r.reviewer_id);
       m.total += 1;
-      m[r.status] += 1;
+      m[r.stage] += 1;
     }
     const tree = buildTree(rows, req.user, summary.cycle);
     await attachNewActivity(req.user.id, rows, (r) => !r.isOwnHidden && r.access?.canSeeChangeLog);
@@ -125,8 +125,8 @@ export function homeRoutes() {
       ? await one("SELECT count(*)::int AS n FROM change_requests q JOIN reviews r ON r.id = q.review_id WHERE q.status = 'open' AND r.cycle_id = $1", [summary.cycle.id])
       : null;
     const skills = req.user.global_role === 'hr_admin' ? await many('SELECT id, name FROM skills ORDER BY name') : [];
-    const counts = { not_started: 0, draft: 0, submitted: 0, closed: 0 };
-    for (const r of rows) counts[r.status] += 1;
+    const counts = { not_started: 0, draft: 0, submitted: 0, closed: 0, released: 0 };
+    for (const r of rows) counts[r.stage] += 1;
     res.render('dashboard', {
       title: `${summary.cycle.name} · Dashboard`,
       allCycles,
@@ -137,7 +137,7 @@ export function homeRoutes() {
       departmentOptions: options('department'),
       ...summary,
       rows,
-      managers: [...managers.values()].sort((a, b) => (b.total - b.closed) - (a.total - a.closed) || a.name.localeCompare(b.name)),
+      managers: [...managers.values()].sort((a, b) => (b.total - b.closed - b.released) - (a.total - a.closed - a.released) || a.name.localeCompare(b.name)),
       closed: rows.filter((r) => r.status === 'closed').length,
       waiting: rows.filter((r) => r.status === 'submitted').length,
       roots: tree.roots,

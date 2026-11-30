@@ -372,3 +372,15 @@ button.linklike { background: none; border: 0; padding: 0; color: var(--accent);
 /* HR → Emails: failed emails and the button to send them again */
 .resend-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .resend-bar form { margin: 0; }
+
+/* Release, one review at a time */
+.badge.status-released { background: #efeafa; color: #5a3fa8; }
+.inline-menu.release-menu > summary { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-weight: 600; }
+.inline-menu.release-menu form { width: 260px; white-space: normal; }
+.inline-menu.release-menu form .btn { justify-self: start; }
+.dash-table .row-actions .inline-menu.release-menu { display: block; margin-top: 8px; text-align: right; }
+.dash-table .row-actions .inline-menu.release-menu form { margin-left: auto; text-align: left; }
+.release-confirm > summary { list-style: none; display: inline-block; }
+.release-confirm > summary::-webkit-details-marker { display: none; }
+.release-confirm[open] > summary { display: none; }
+.release-confirm form { border-left: 3px solid var(--ok); padding: 4px 0 4px 12px; }

@@ -20,6 +20,7 @@ export async function getReviewDetail(reviewId) {
     [reviewId],
   );
   if (!review) return null;
+  review.stage = stageOf(review);
   const skillIds = Object.values(SKILL_DIMS).map((col) => review[col]).filter(Boolean);
   // An initiated cycle uses the questionnaires frozen when it started (see snapshotSkills).
   const [current, frozen] = skillIds.length ? await Promise.all([
@@ -221,7 +222,7 @@ export async function saveReview(user, detail, body, action, role, confirmerId =
   return tx(async (client) => {
     // Re-check on locked rows so a release, submit or someone else's save can't slip in between.
     const cycleStatus = (await client.query('SELECT status FROM cycles WHERE id = $1 FOR SHARE', [review.cycle_id])).rows[0]?.status;
-    const current = (await client.query('SELECT status, updated_at, first_submitted_at FROM reviews WHERE id = $1 FOR UPDATE', [review.id])).rows[0];
+    const current = (await client.query('SELECT status, updated_at, first_submitted_at, released_at FROM reviews WHERE id = $1 FOR UPDATE', [review.id])).rows[0];
     if (!current || !canEditNow(role, current, cycleStatus)) {
       return { ok: false, errors: ['This review can no longer be changed.'], locked: true };
     }
@@ -337,7 +338,7 @@ export async function log(client, reviewId, userId, field, oldValue, newValue, d
 export async function listReviews(where, params) {
   const rows = await many(
     `SELECT r.id, r.cycle_id, r.employee_id, r.reviewer_id, r.department, r.position, r.seniority, r.status,
-            r.submitted_at, r.first_submitted_at, r.closed_at, r.employee_read_at, r.updated_at,
+            r.submitted_at, r.first_submitted_at, r.closed_at, r.released_at, r.employee_read_at, r.updated_at,
             (SELECT q.id FROM change_requests q WHERE q.review_id = r.id AND q.status = 'open') AS open_request_id,
             e.name AS employee_name, e.email AS employee_email,
             m.name AS reviewer_name, m.email AS reviewer_email, m.global_role AS reviewer_role,
@@ -354,6 +355,7 @@ export async function listReviews(where, params) {
     params,
   );
   for (const r of rows) {
+    r.stage = stageOf(r);
     r.grades = computeGrades(r.ratings, r.seniority, r.talent_bar);
     delete r.talent_bar;
   }
@@ -365,4 +367,10 @@ export const STATUS_LABELS = {
   draft: 'In progress',
   submitted: 'Waiting for confirmation',
   closed: 'Completed',
+  released: 'Released',
 };
+
+/** Where a review stands, for display: its status, or "released" once HR released it. */
+export function stageOf(review) {
+  return review.released_at ? 'released' : review.status;
+}
