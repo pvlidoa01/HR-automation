@@ -1,3 +1,4 @@
+import { cycleStats } from '../stats.js';
 import express from 'express';
 import { one, many } from '../db.js';
 import { listReviews, attachNewActivity, teamTodo, STATUS_LABELS } from '../reviews.js';
@@ -131,6 +132,7 @@ export function homeRoutes() {
       title: `${summary.cycle.name} · Dashboard`,
       allCycles,
       counts,
+      stats: cycleStats(rows, req.user.id),
       requestsCount: rows.filter((r) => r.open_request_id).length,
       newCount: rows.filter((r) => r.newActivity).length,
       managerOptions: options('reviewer_name'),

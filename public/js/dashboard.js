@@ -94,11 +94,13 @@ async function refresh() {
     const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
     if (busy()) return;
     const openKeys = new Set([...document.querySelectorAll('details.org-children[open]')].map((d) => d.dataset.key));
+    const keepOpen = new Set([...document.querySelectorAll('details[data-keep-open][open]')].map((d) => d.id));
     for (const el of document.querySelectorAll('[data-live]')) {
       const fresh = doc.getElementById(el.id);
       if (fresh) el.innerHTML = fresh.innerHTML;
     }
     for (const d of document.querySelectorAll('details.org-children')) if (openKeys.has(d.dataset.key)) d.open = true;
+    for (const d of document.querySelectorAll('details[data-keep-open]')) if (keepOpen.has(d.id)) d.open = true;
     apply();
     if (statusEl) {
       statusEl.textContent = `Live · updated ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;

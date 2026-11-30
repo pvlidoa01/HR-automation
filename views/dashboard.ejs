@@ -75,6 +75,10 @@
   </div>
 </div>
 
+<div id="live-stats" data-live>
+  <%- include('partials/dash-stats', { stats }) %>
+</div>
+
 <div class="dash-bar">
   <div class="tabs">
     <a class="<%= view === 'reviews' ? 'active' : '' %>" href="<%= viewHref('reviews') %>">Reviews</a>

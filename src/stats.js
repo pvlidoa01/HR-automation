@@ -1,0 +1,74 @@
+// Statistics for the dashboard's "Statistics" panel (HR and the CEO). Grades only count once a
+// review is completed (or released); the viewer's own review is never included.
+import { DIMENSIONS } from './shared/framework.js';
+import { GRADE_ORDER } from './shared/grade-scale.js';
+
+const emptyDist = () => Object.fromEntries(GRADE_ORDER.map((g) => [g, 0]));
+const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+/** Average gap to the bar over the nine dimensions of one review. */
+const reviewGap = (r) => mean(DIMENSIONS.map((d) => r.grades.dimensions[d.key]?.diff).filter((x) => typeof x === 'number'));
+
+function group(rows, done, keyOf) {
+  const map = new Map();
+  for (const r of rows) {
+    const k = keyOf(r) || '—';
+    if (!map.has(k)) map.set(k, { name: k, total: 0, done: 0, dist: emptyDist(), gaps: [] });
+    map.get(k).total += 1;
+  }
+  for (const r of done) {
+    const g = map.get(keyOf(r) || '—');
+    g.done += 1;
+    g.dist[r.grades.overall] += 1;
+    const gap = reviewGap(r);
+    if (gap != null) g.gaps.push(gap);
+  }
+  return [...map.values()].map((g) => ({ ...g, gap: mean(g.gaps) }));
+}
+
+/**
+ * @param {Array} rows review rows of one cycle (from listReviews, with grades and stage)
+ * @param {number} viewerId
+ */
+export function cycleStats(rows, viewerId) {
+  const all = rows.filter((r) => r.employee_id !== viewerId);
+  const done = all.filter((r) => ['closed', 'released'].includes(r.stage) && r.grades.overall);
+  const dist = emptyDist();
+  for (const r of done) dist[r.grades.overall] += 1;
+
+  // Ratings against the Talent Bar, per dimension (the three personal skills together).
+  const dimGroups = [
+    ...DIMENSIONS.filter((d) => !d.key.startsWith('skill')).map((d) => ({ label: d.label, keys: [d.key] })),
+    { label: 'Personal skills (1–3)', keys: ['skill1', 'skill2', 'skill3'] },
+  ];
+  const dims = dimGroups.map(({ label, keys }) => {
+    const xs = done.flatMap((r) => keys.map((k) => r.grades.dimensions[k]).filter((x) => typeof x?.diff === 'number'));
+    return {
+      label,
+      rating: mean(xs.map((x) => x.rating)),
+      gap: mean(xs.map((x) => x.diff)),
+      below: xs.filter((x) => x.diff < 0).length,
+      n: xs.length,
+    };
+  });
+  const ranked = dims.filter((d) => d.gap != null).sort((a, b) => b.gap - a.gap);
+  const belowSomewhere = done.filter((r) => Object.values(r.grades.areas).includes('UNDERPERFORMER') || Object.values(r.grades.areas).includes('VALUES_CONCERN')).length;
+
+  const byManager = group(all, done, (r) => r.reviewer_name).filter((g) => g.done);
+  return {
+    total: all.length,
+    done: done.length,
+    dist,
+    highlights: {
+      aPlayers: dist.A_PLAYER,
+      belowSomewhere,
+      strongest: ranked[0] || null,
+      weakest: ranked.length > 1 ? ranked[ranked.length - 1] : null,
+    },
+    dims,
+    byDepartment: group(all, done, (r) => r.department).sort((a, b) => a.name.localeCompare(b.name)),
+    bySeniority: group(all, done, (r) => r.seniority)
+      .sort((a, b) => ['Junior', 'Mid', 'Senior', 'Lead', 'Head', 'VP'].indexOf(a.name) - ['Junior', 'Mid', 'Senior', 'Lead', 'Head', 'VP'].indexOf(b.name)),
+    byManager: byManager.sort((a, b) => (b.gap ?? -9) - (a.gap ?? -9)),
+  };
+}
