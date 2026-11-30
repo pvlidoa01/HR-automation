@@ -189,15 +189,7 @@
       <h2>Release to <%= r.employee_name %></h2>
       <div class="card">
         <p>When calibration of this review is done, release it: <%= r.employee_name.split(' ')[0] %> can then read it (without the HR action points) and gets an email.</p>
-        <details class="release-confirm">
-          <summary class="btn primary">Release review</summary>
-          <form method="post" action="/hr/reviews/<%= r.id %>/release">
-            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <input type="hidden" name="confirm" value="yes">
-            <p><strong>Are you sure?</strong> This can't be undone: once released, nobody can edit or reopen this review.</p>
-            <div class="btn-row"><button class="btn primary" type="submit">Yes, release it</button></div>
-          </form>
-        </details>
+        <button type="button" class="btn release-go" data-release="<%= r.id %>" data-name="<%= r.employee_name %>">Release review</button>
       </div>
     <% } %>
     <% if (access.role === 'hr' && ['submitted', 'closed'].includes(r.status) && r.cycle_status === 'open' && !r.released_at) { %>
@@ -272,5 +264,6 @@
 <% if (edit) { %>
   <script type="application/json" id="review-data"><%- JSON.stringify(pageData).replace(/</g, '\\u003c') %></script>
   <script type="module" src="/static/js/review-form.js"></script>
+<% if (access.role === 'hr' && r.status === 'closed' && !r.released_at && r.cycle_status === 'open') { %><%- include('partials/release-dialog', { csrfToken }) %><% } %>
 <% } %>
 <%- include('partials/footer') %>

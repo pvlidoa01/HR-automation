@@ -1,0 +1,18 @@
+<%# The confirmation window for releasing one review. Opened by any [data-release] button (release.js). Locals: csrfToken %>
+<dialog id="release-dialog" class="release-dialog" aria-labelledby="release-title">
+  <form method="post" action="" data-release-form>
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="confirm" value="yes">
+    <input type="hidden" name="back" value="">
+    <input type="hidden" name="view" value="">
+    <p class="release-dialog-kicker">Release to the employee</p>
+    <h2 id="release-title">Release <span data-release-name></span>'s review?</h2>
+    <p><span data-release-first></span> can then read it (without the HR action points) and gets an email to let them know.</p>
+    <p class="release-dialog-warn"><strong>This can't be undone.</strong> Once released, nobody can edit or reopen the review.</p>
+    <div class="btn-row">
+      <button class="btn" type="button" data-release-cancel>Cancel</button>
+      <button class="btn release-go" type="submit">Yes, release it</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="/static/js/release.js"></script>

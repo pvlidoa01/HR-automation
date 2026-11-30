@@ -374,13 +374,54 @@ button.linklike { background: none; border: 0; padding: 0; color: var(--accent);
 .resend-bar form { margin: 0; }
 
 /* Release, one review at a time */
-.badge.status-released { background: #efeafa; color: #5a3fa8; }
-.inline-menu.release-menu > summary { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-weight: 600; }
-.inline-menu.release-menu form { width: 260px; white-space: normal; }
-.inline-menu.release-menu form .btn { justify-self: start; }
-.dash-table .row-actions .inline-menu.release-menu { display: block; margin-top: 8px; text-align: right; }
-.dash-table .row-actions .inline-menu.release-menu form { margin-left: auto; text-align: left; }
-.release-confirm > summary { list-style: none; display: inline-block; }
-.release-confirm > summary::-webkit-details-marker { display: none; }
-.release-confirm[open] > summary { display: none; }
-.release-confirm form { border-left: 3px solid var(--ok); padding: 4px 0 4px 12px; }
+.badge.status-released { background: #d8e9f8; color: #1d5d93; }
+.dash-table tbody tr.is-released td { background: #edf5fc; }
+.dash-table tbody tr.is-released:hover td { background: #e4f0fb; }
+
+.release-btn, .release-morph {
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  border: 0; border-radius: 999px; padding: 5px 12px; background: var(--ok); color: #fff;
+  box-shadow: 0 2px 6px rgba(31, 122, 67, 0.25); transition: opacity 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+.release-btn:hover, .release-morph:hover { background: #18663a; }
+.release-morph, .release-strip { display: none; }
+
+/* Version 1: the button appears in the actions on hover */
+.release-v1 tr.can-release .row-actions .release-btn { display: block; margin: 8px 0 0 auto; opacity: 0; transform: translateY(-4px); pointer-events: none; }
+.release-v1 tr.can-release:hover .row-actions .release-btn,
+.release-v1 tr.can-release:focus-within .row-actions .release-btn { opacity: 1; transform: none; pointer-events: auto; }
+
+/* Version 2: "Completed" turns into a Release button on hover */
+.release-v2 .row-actions .release-btn { display: none; }
+.release-v2 tr.can-release .release-morph { display: none; }
+.release-v2 tr.can-release:hover .status-cell .badge.status-closed,
+.release-v2 tr.can-release:focus-within .status-cell .badge.status-closed { display: none; }
+.release-v2 tr.can-release:hover .release-morph,
+.release-v2 tr.can-release:focus-within .release-morph { display: inline-block; }
+
+/* Version 3: a strip slides in over the right side of the row on hover */
+.release-v3 .row-actions .release-btn { display: none; }
+.release-v3 tr.can-release .release-strip {
+  display: flex; align-items: center; gap: 12px; position: absolute; top: 0; bottom: 0; right: 0; padding: 0 16px 0 70px;
+  background: linear-gradient(90deg, rgba(234, 246, 239, 0), #eaf6ef 60px); color: var(--ok); font-size: 13px; font-weight: 600;
+  opacity: 0; transform: translateX(24px); pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.release-v3 tr.can-release .release-strip .release-btn { display: inline-block; }
+.release-v3 tr.can-release:hover .release-strip,
+.release-v3 tr.can-release:focus-within .release-strip { opacity: 1; transform: none; pointer-events: auto; }
+
+/* Phones and tablets have no hover: always show the button */
+@media (hover: none) {
+  .release-v1 tr.can-release .row-actions .release-btn { opacity: 1; transform: none; pointer-events: auto; }
+}
+
+/* The confirmation window */
+.release-dialog { border: 0; border-radius: 16px; padding: 26px 28px 22px; max-width: 440px; width: calc(100% - 32px); box-shadow: 0 24px 60px rgba(13, 40, 60, 0.28); }
+.release-dialog::backdrop { background: rgba(16, 28, 40, 0.38); }
+.release-dialog h2 { margin: 2px 0 10px; font-size: 20px; }
+.release-dialog p { margin: 0 0 10px; }
+.release-dialog-kicker { color: var(--ok); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.release-dialog-warn { background: #fff6e5; border-radius: 10px; padding: 10px 12px; color: #6b4a00; }
+.release-dialog .btn-row { justify-content: flex-end; margin-top: 16px; }
+.btn.release-go { background: var(--ok); border-color: var(--ok); color: #fff; }
+.btn.release-go:hover { background: #18663a; }

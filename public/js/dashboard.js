@@ -83,7 +83,7 @@ document.addEventListener('click', (e) => {
 const statusEl = document.getElementById('live-status');
 function busy() {
   const live = [...document.querySelectorAll('[data-live]')];
-  return live.some((el) => el.querySelector('details.inline-menu[open], input:checked')
+  return document.querySelector('dialog[open]') || live.some((el) => el.querySelector('details.inline-menu[open], input:checked')
     || el.contains(document.activeElement) && document.activeElement !== document.body);
 }
 async function refresh() {

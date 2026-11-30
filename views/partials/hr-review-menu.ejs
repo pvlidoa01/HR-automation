@@ -29,17 +29,6 @@
           <% } %>
         
           <% if (r.status === 'closed' && !r.open_request_id) { %>
-            <details class="inline-menu release-menu">
-              <summary class="small">Release</summary>
-              <form method="post" action="/hr/reviews/<%= r.id %>/release">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                <input type="hidden" name="back" value="cycle">
-                <input type="hidden" name="view" value="<%= view %>">
-                <input type="hidden" name="confirm" value="yes">
-                <p class="small"><strong>Release <%= r.employee_name %>'s review?</strong> <%= r.employee_name.split(' ')[0] %> can then read it and gets an email.
-                  <strong>This can't be undone:</strong> nobody can edit or reopen it afterwards.</p>
-                <button class="btn primary small" type="submit">Yes, release it</button>
-              </form>
-            </details>
+            <button type="button" class="release-btn" data-release="<%= r.id %>" data-name="<%= r.employee_name %>" data-back="cycle" data-view="<%= view %>">Release</button>
           <% } %>
 <% } %>

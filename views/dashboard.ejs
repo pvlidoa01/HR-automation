@@ -42,7 +42,7 @@
       draft: ['Draft saved, not submitted', '#d9a21b'],
       submitted: ['With the second level', '#4f7bd9'],
       closed: ['Final, not released yet', '#1f7a43'],
-      released: ['The employee can read it', '#7b5cc4'],
+      released: ['The employee can read it', '#5b9bd5'],
     };
     const days = isOpen ? daysUntil(cycle.deadline) : null;
     const R = 40, CIRC = 2 * Math.PI * R;
@@ -109,17 +109,19 @@
 <div id="live-main" data-live>
 <% if (view === 'reviews') { %>
   <div class="card table-wrap" style="padding:0">
-    <table class="dash-table">
+    <table class="dash-table release-<%= locals.releaseVariant || 'v1' %>">
       <thead><tr><th>Employee</th><th>Manager</th><th>Second level</th><th>Status</th><th>Overall</th><th>Last change</th><th></th></tr></thead>
       <tbody>
         <% rows.forEach(r => { const a = r.access || {}; %>
-          <tr data-row data-q="<%= `${r.employee_name} ${r.position || ''}`.toLowerCase() %>" data-manager="<%= r.reviewer_name %>" data-dept="<%= r.department %>"
+          <% const canRelease = isHrUser && isOpen && r.status === 'closed' && !r.released_at && !r.open_request_id; %>
+          <tr data-row class="<%= r.released_at ? 'is-released' : '' %><%= canRelease ? ' can-release' : '' %>" data-q="<%= `${r.employee_name} ${r.position || ''}`.toLowerCase() %>" data-manager="<%= r.reviewer_name %>" data-dept="<%= r.department %>"
               data-status="<%= r.stage %>" data-request="<%= r.open_request_id ? 1 : 0 %>">
             <td><strong><%= r.employee_name %></strong><br><span class="muted small"><%= r.position %> · <%= r.seniority %> · <%= r.department %></span></td>
             <td><%= r.reviewer_name %></td>
             <td><%= r.confirmerName || '—' %></td>
-            <td>
+            <td class="status-cell">
               <span class="badge status-<%= r.stage %>"><%= STATUS_LABELS[r.stage] %></span>
+              <% if (canRelease) { %><button type="button" class="release-morph" data-release="<%= r.id %>" data-name="<%= r.employee_name %>" data-back="cycle" data-view="reviews">Release <span aria-hidden="true">→</span></button><% } %>
               <% if (r.open_request_id) { %><br><span class="badge status-draft">Reopen requested</span><% } %>
               <% if (r.released_at) { %><br><span class="muted small"><%= r.employee_read_at ? 'Read ' + fmtDate(r.employee_read_at) : 'Not read yet' %></span><% } %>
             </td>
@@ -130,6 +132,7 @@
                 <a class="btn small" href="/reviews/<%= r.id %>"><%= a.canEdit ? 'Open / edit' : 'Open' %></a>
                 <% if (isHrUser && isOpen) { %><%- include('partials/hr-review-menu', { r, csrfToken, view: 'reviews', compact: true }) %><% } %>
               <% } %>
+              <% if (canRelease) { %><span class="release-strip"><span>Completed · ready for <%= r.employee_name.split(' ')[0] %></span><button type="button" class="release-btn" data-release="<%= r.id %>" data-name="<%= r.employee_name %>" data-back="cycle" data-view="reviews">Release review</button></span><% } %>
             </td>
           </tr>
         <% }) %>
@@ -198,4 +201,5 @@
 <% } %>
 
 <script type="module" src="/static/js/dashboard.js"></script>
+<% if (isHrUser && isOpen) { %><%- include('partials/release-dialog', { csrfToken }) %><% } %>
 <%- include('partials/footer') %>
