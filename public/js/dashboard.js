@@ -101,6 +101,7 @@ async function refresh() {
     }
     for (const d of document.querySelectorAll('details.org-children')) if (openKeys.has(d.dataset.key)) d.open = true;
     for (const d of document.querySelectorAll('details[data-keep-open]')) if (keepOpen.has(d.id)) d.open = true;
+    document.dispatchEvent(new CustomEvent('dashboard:refreshed'));
     apply();
     if (statusEl) {
       statusEl.textContent = `Live · updated ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;

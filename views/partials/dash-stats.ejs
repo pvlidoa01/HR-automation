@@ -1,33 +1,11 @@
 <%#
   The "Statistics" panel on the dashboard: closed by default, so the main view stays as it is.
-  Written to be read without explanations: plain sentences, counts and percentages on the bars.
-  Locals: stats (from src/stats.js)
+  Interactive: choose Everyone / Department / Seniority / Manager and see the grades as pie charts
+  (public/js/stats.js draws them from the data below). Locals: stats (from src/stats.js)
 %>
 <%
-  const ORDER = ['A_PLAYER', 'ABOVE_BAR', 'UNDERPERFORMER', 'VALUES_CONCERN'];
-  const NAMES = { A_PLAYER: 'A-Player', ABOVE_BAR: 'Above the Bar', UNDERPERFORMER: 'Underperformer', VALUES_CONCERN: 'Values Concern' };
-  const MEANS = {
-    A_PLAYER: 'well above the bar in at least two areas',
-    ABOVE_BAR: 'meets the bar everywhere',
-    UNDERPERFORMER: 'below the bar somewhere',
-    VALUES_CONCERN: 'a rating of 1 somewhere',
-  };
   const pct = (n, of) => (of ? Math.round(n / of * 100) : 0);
-  const icon = (g) => `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">${GRADE_ICONS[g]}</svg>`;
   const s = stats;
-  const maxGrade = Math.max(1, ...ORDER.map((g) => s.dist[g]));
-  // A 100% bar of the grade mix, with the count written in each part that is wide enough.
-  const mix = (dist, done) => ORDER.map((g) => {
-    if (!dist[g]) return '';
-    const w = dist[g] / done * 100;
-    return `<span class="st-seg st-${g}" style="width:${w.toFixed(1)}%" title="${NAMES[g]}: ${dist[g]} of ${done}">${w >= 9 ? dist[g] : ''}</span>`;
-  }).join('');
-  const TONE = {
-    higher: ['Rates higher than most', 'st-tone-up'],
-    inline: ['In line with others', 'st-tone-in'],
-    lower: ['Rates lower than most', 'st-tone-down'],
-    few: ['Too few to compare', 'st-tone-few'],
-  };
 %>
 <details class="dash-stats card" id="stats-panel" data-keep-open>
   <summary>
@@ -50,75 +28,24 @@
           <span>A-Player<%= s.highlights.aPlayers === 1 ? '' : 's' %> <span class="muted">(<%= pct(s.highlights.aPlayers, s.done) %>%)</span></span>
         </div>
         <% if (s.highlights.strongest) { const d = s.highlights.strongest; %>
-          <div class="st-hl">
-            <span class="st-hl-k">💪 Strongest</span>
-            <span><strong><%= d.label %></strong>: <%= pct(d.atOrAbove, d.n) %>% of ratings at or above the bar</span>
-          </div>
+          <div class="st-hl"><span class="st-hl-k">💪 Strongest</span><span><strong><%= d.label %></strong>: <%= pct(d.atOrAbove, d.n) %>% of ratings at or above the bar</span></div>
         <% } %>
         <% if (s.highlights.weakest) { const d = s.highlights.weakest; %>
-          <div class="st-hl">
-            <span class="st-hl-k">⚠️ Needs attention</span>
-            <span><strong><%= d.label %></strong>: <%= pct(d.below, d.n) %>% of ratings below the bar</span>
-          </div>
+          <div class="st-hl"><span class="st-hl-k">⚠️ Needs attention</span><span><strong><%= d.label %></strong>: <%= pct(d.below, d.n) %>% of ratings below the bar</span></div>
         <% } %>
       </div>
 
-      <div class="st-grid">
-        <section>
-          <h3>Overall grades</h3>
-          <% ORDER.forEach(g => { %>
-            <div class="st-grade-row">
-              <span class="st-grade-name st-c-<%= g %>"><span><%- icon(g) %> <%= NAMES[g] %></span><small><%= MEANS[g] %></small></span>
-              <span class="st-hbar"><% if (s.dist[g]) { %><span class="st-<%= g %>" style="width:<%= (s.dist[g] / maxGrade * 100).toFixed(1) %>%"></span><% } %></span>
-              <span class="st-grade-n"><strong><%= s.dist[g] %></strong> <span class="muted"><%= pct(s.dist[g], s.done) %>%</span></span>
-            </div>
-          <% }) %>
-        </section>
-        <section>
-          <h3>Meeting the bar, per dimension</h3>
-          <p class="muted small">Share of ratings at or above the expected level for the person's seniority.</p>
-          <% s.dims.forEach(d => { const ok = pct(d.atOrAbove, d.n); %>
-            <div class="st-meet-row">
-              <span class="st-meet-label"><%= d.label %></span>
-              <span class="st-meet-bar" title="<%= d.atOrAbove %> of <%= d.n %> ratings at or above the bar">
-                <span class="ok" style="width:<%= ok %>%"></span><span class="ko" style="width:<%= 100 - ok %>%"></span>
-              </span>
-              <span class="st-meet-n"><strong><%= ok %>%</strong></span>
-            </div>
-          <% }) %>
-          <p class="st-key small"><span class="st-dot ok"></span>at or above the bar <span class="st-dot ko"></span>below the bar</p>
-        </section>
+      <div class="st-explore" data-stats-explore>
+        <div class="st-controls" role="group" aria-label="Show the grades for">
+          <span class="st-controls-label">Show grades for</span>
+          <button type="button" class="st-chip" data-by="all">Everyone</button>
+          <button type="button" class="st-chip" data-by="department">Each department</button>
+          <button type="button" class="st-chip" data-by="seniority">Each seniority</button>
+          <button type="button" class="st-chip" data-by="manager">Each manager</button>
+        </div>
+        <div class="st-explore-out" data-stats-out></div>
       </div>
-
-      <% const table = (title, hint, groups, label, withTone) => { %>
-        <section class="st-table">
-          <h3><%= title %></h3>
-          <% if (hint) { %><p class="muted small"><%= hint %></p><% } %>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th><%= label %></th><th>Completed</th><th style="width:38%">Overall grades</th><th>Meet the bar</th><% if (withTone) { %><th>Compared with other managers</th><% } %></tr></thead>
-              <tbody>
-                <% groups.forEach(g => { %>
-                  <tr>
-                    <td><strong><%= g.name %></strong></td>
-                    <td><%= g.done %> <span class="muted">of <%= g.total %></span></td>
-                    <td><% if (g.done) { %><div class="st-mix"><%- mix(g.dist, g.done) %></div><% } else { %><span class="muted small">None completed yet</span><% } %></td>
-                    <td><% if (g.done) { %><strong><%= pct(g.meet, g.done) %>%</strong><% } else { %>—<% } %></td>
-                    <% if (withTone) { const [t, cls] = TONE[g.tone]; %><td><span class="st-tone <%= cls %>"><%= t %></span></td><% } %>
-                  </tr>
-                <% }) %>
-              </tbody>
-            </table>
-          </div>
-        </section>
-      <% } %>
-      <ul class="st-legend">
-        <% ORDER.forEach(g => { %><li><span class="st-dot st-<%= g %>"></span><%= NAMES[g] %></li><% }) %>
-        <li class="muted">· numbers in the bars are people</li>
-      </ul>
-      <% table('By department', '', s.byDepartment, 'Department', false) %>
-      <% table('By seniority', '', s.bySeniority, 'Seniority', false) %>
-      <% table('By manager', 'Useful for calibration: a manager who rates much higher or lower than the others may be more generous or stricter.', s.byManager, 'Manager', true) %>
+      <script type="application/json" id="stats-data"><%- JSON.stringify({ people: s.people, dimLabels: s.dimLabels, totals: s.totals, managerTone: s.managerTone }).replace(/</g, '\\u003c') %></script>
     <% } %>
   </div>
 </details>

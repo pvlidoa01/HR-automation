@@ -69,7 +69,26 @@ export function cycleStats(rows, viewerId) {
     const tone = g.done < 2 || d == null ? 'few' : d > 0.3 ? 'higher' : d < -0.3 ? 'lower' : 'inline';
     return { ...g, tone };
   });
-  return {
+  // Compact rows for the interactive explorer (grades and, per dimension group, at/above the bar).
+  const people = done.map((r) => ({
+    department: r.department || '—',
+    seniority: r.seniority || '—',
+    manager: r.reviewer_name || '—',
+    grade: r.grades.overall,
+    dims: dimGroups.map(({ keys }) => {
+      const xs = keys.map((k) => r.grades.dimensions[k]).filter((x) => typeof x?.diff === 'number');
+      return [xs.filter((x) => x.diff >= 0).length, xs.length];
+    }),
+  }));
+  const result = {
+    people,
+    dimLabels: dimGroups.map((d) => d.label),
+    totals: {
+      department: Object.fromEntries(group(all, [], (r) => r.department).map((g) => [g.name, g.total])),
+      seniority: Object.fromEntries(group(all, [], (r) => r.seniority).map((g) => [g.name, g.total])),
+      manager: Object.fromEntries(group(all, [], (r) => r.reviewer_name).map((g) => [g.name, g.total])),
+    },
+    managerTone: {},
     total: all.length,
     done: done.length,
     dist,
@@ -86,4 +105,6 @@ export function cycleStats(rows, viewerId) {
       .sort((a, b) => ['Junior', 'Mid', 'Senior', 'Lead', 'Head', 'VP'].indexOf(a.name) - ['Junior', 'Mid', 'Senior', 'Lead', 'Head', 'VP'].indexOf(b.name)),
     byManager: byManager.sort((a, b) => (b.gap ?? -9) - (a.gap ?? -9)),
   };
+  for (const m of result.byManager) result.managerTone[m.name] = m.tone;
+  return result;
 }
