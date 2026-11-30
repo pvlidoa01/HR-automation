@@ -80,6 +80,8 @@ export function buildWorkbook({ cycle, rows, excludedOwn }, exportedBy) {
   wb.creator = 'R3 Performance Review';
   wb.created = new Date();
   const dimLabel = (r, d) => (d.key.startsWith('skill') ? r.skillNames[d.key] || d.label : d.label);
+  // "About this file" is the first tab (filled in at the end).
+  const ab = wb.addWorksheet('About this file');
 
   // ---- Overview: one row per person
   const ov = wb.addWorksheet('Overview', { views: [{ state: 'frozen', xSplit: 1, ySplit: 1 }] });
@@ -182,7 +184,6 @@ export function buildWorkbook({ cycle, rows, excludedOwn }, exportedBy) {
   styleHeader(fb);
 
   // ---- About: what this file is (later: statistics HR chooses to include)
-  const ab = wb.addWorksheet('About this file');
   ab.getColumn(1).width = 26;
   ab.getColumn(2).width = 80;
   [

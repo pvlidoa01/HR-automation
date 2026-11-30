@@ -359,7 +359,7 @@ if (!dbUrl) {
     assert.match(file.headers['content-disposition'], /attachment; filename=".*\.xlsx"/);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(file.body);
-    assert.deepEqual(wb.worksheets.map((w) => w.name), ['Overview', 'Feedback', 'About this file']);
+    assert.deepEqual(wb.worksheets.map((w) => w.name), ['About this file', 'Overview', 'Feedback']);
     const ov = wb.getWorksheet('Overview');
     const people = (await pool.query('SELECT count(*)::int AS n FROM reviews WHERE cycle_id = $1', [ids.c1])).rows[0].n;
     assert.equal(ov.rowCount, people + 1, 'one row per person');
